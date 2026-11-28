@@ -1,22 +1,6 @@
-"""TusoE2G model — lifted verbatim from the delivered pgboost_final_method notebook.
-
-Pipeline inside one leave-one-chromosome-out fold:
-  0. labels binarised, feature matrix cast to float32 with non-finite values -> 0
-  1. column roles inferred (grouping column, distance column, membership indicators)
-  2. scale_pos_weight = n_neg / n_pos
-  3. three XGBoost models (seeds 511/512/513), early stopping on a stratified 20%
-     split, each retrained on the full fold for best_iter rounds, combined by
-     element-wise median
-  4. four L2 logistic regressions on correlation-ranked feature subsets, averaged
-  5. logit blend 0.7 XGB + 0.3 linear, then leave-one-stratum-out Platt calibration
-
-On this dataset the inferred grouping column is `closest_tss` (binary), the distance
-column is `re2g_epimap_tss_proximity`, and no membership indicators are selected.
-"""
-from typing import List
+"""Calibrated ensemble for SNP–gene link prediction."""
 
 import numpy as np
-import pandas as pd
 import xgboost as xgb
 
 
@@ -425,7 +409,6 @@ def pgBoost_method(X_train: np.ndarray, y_train: np.ndarray, X_pred: np.ndarray,
     X_pred_c = _clean_X(X_pred)
 
     n_train = int(X_train_c.shape[0])
-    n_pred = int(X_pred_c.shape[0])
 
     chrom_col = _infer_chrom_group_column(X_train_c)
     need_calibration = chrom_col is not None

@@ -5,8 +5,7 @@ prediction heads, and cross-fitted per-output calibration. Includes all **8,700
 feature columns** and their **29 reference-data files (~21 MB)**. CPU only; no
 account, GPU, or external feature download is needed after installation.
 
-This is a method you fit on **your own measured training responses**, not a
-pretrained expression model. It does not include benchmark datasets or scores.
+Fit the method on your own measured training responses.
 
 ## Install
 
@@ -21,8 +20,7 @@ python smoke_test.py
 
 A normal install includes the feature data and final model configuration.
 The smoke test checks feature construction and both prediction heads using
-real bundled reference values as test targets. It is an installation check,
-not a biological benchmark.
+bundled reference values as test targets.
 
 ## Use your data
 
@@ -121,17 +119,10 @@ UPSTREAM_COMMIT.txt
 SHA256SUMS
 ```
 
-No optimization history, figures, ablation grids, checkpoints, or benchmark
-runner is required. Legacy benchmark convenience APIs may still mention an
-external `perturb_2026` loader; use the CLI or Python matrix interface above,
-which does not depend on it. Packaging changes only move reference data inside
-the installable package and select Y02 by default in the CLI; the predictor,
-feature-building calculations, calibration, and final configuration are retained.
 
 **Data provenance and terms:** Reactome/GO BP via Enrichr; Hallmark from MSigDB;
 PROGENy/CollecTRI reference tables; STRING v12 network embeddings; and DepMap
 essentiality/co-essentiality tables. Their existing manifests and row/column
-names are retained alongside the matrices. The upstream construction of the
-RPE1 essentiality table is incompletely documented. Code is MIT; third-party
-data retain their own terms. **Check those terms before publishing the bundled
+names are retained alongside the matrices. Code is MIT. Third-party data retain
+their own terms. **Check those terms before publishing the bundled
 data in a public GitHub repository**, particularly MSigDB-derived assets.

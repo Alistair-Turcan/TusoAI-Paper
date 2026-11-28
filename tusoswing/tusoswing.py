@@ -2,7 +2,7 @@
 import numpy as np
 
 
-def train_xgboost_model_tusoai(train_X: "np.ndarray", train_y: "np.ndarray", params: "SWINGParams"):
+def train_xgboost_model_tusoai(train_X: "np.ndarray", train_y: "np.ndarray", params):
     import warnings
     from typing import Any
 
@@ -361,7 +361,6 @@ def train_xgboost_model_tusoai(train_X: "np.ndarray", train_y: "np.ndarray", par
                         X_va = np.asarray(train_X_arr)[val_idx]
 
                     y_tr = train_y_enc[train_idx]
-                    y_va = train_y_enc[val_idx]
 
                     if w0_fit is None:
                         est_tmp.fit(X_tr, y_tr)

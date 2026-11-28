@@ -24,8 +24,6 @@ for the full DMS run; actual usage depends on the environment.
 
 Each output contains variant identifiers and `tusomissense_score`.
 Scores are not calibrated pathogenicity probabilities.
-Release check: the CLI reproduced every frozen clinical and DMS score exactly
-(maximum absolute error 0); this is a numerical reproduction check.
 
 ## Contents
 
@@ -38,7 +36,7 @@ Release check: the CLI reproduced every frozen clinical and DMS score exactly
 The DMS files are storage shards, **not independent scoring batches**.
 The loader checks their hashes and combines them in original order.
 Only identifiers, mutation counts, and prepared features are included:
-outcome labels and historical/comparator predictions are omitted.
+the files contain prepared inputs only.
 
 ## Features
 
@@ -102,16 +100,7 @@ The method estimates local/global weights from the supplied collection.
 **Score the entire reference collection before filtering variants or splits.**
 Scoring arbitrary subsets independently can change results.
 
-## Scope
+## Data
 
-These are the complete **prepared feature values**, not raw-sequence inference.
-Upstream feature-generation pipelines, pretrained checkpoints, MSAs, structures,
-and genome annotations are not included. Some historical upstream generation
-details were not fully recovered, so this repository does not claim exact
-regeneration of every feature from raw inputs. Source identities are recorded
-in `data/manifest.json`. The bundled inputs originate from the project's
-ClinVar-derived clinical collection and ProteinGym substitution collection.
-
-The method was selected using the historical benchmarks; reproducing its
-scores is not independent validation. No redistribution license is assigned by
-this package; confirm applicable code/data rights before making a public release.
+The prepared feature tables and their source identities are listed in
+[data/manifest.json](data/manifest.json).

@@ -1,9 +1,4 @@
-"""Leave-one-chromosome-out driver.
-
-`pgBoost_wrapper` is lifted verbatim. Unlike the delivered scripts, which hardcode a
-list of 11 odd-numbered chromosomes, the chromosome list here comes from the data, so
-all 22 autosomes are used -- which is what reproduces the published scores.
-"""
+"""Leave-one-chromosome-out fitting and scoring."""
 from typing import List
 
 import numpy as np

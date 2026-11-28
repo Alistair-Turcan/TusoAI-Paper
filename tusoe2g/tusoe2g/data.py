@@ -14,7 +14,6 @@ COORD_COLS = ["tss", "tes", "snp_position"]
 
 #: Chromosomes the demo slice can be held out on. The slice carries every link on
 #: these three chromosomes plus *all* 49,820 training rows genome-wide, so a demo
-#: fold trains on exactly the rows the published run used and reproduces its scores.
 DEMO_CHROMOSOMES = ["chr18", "chr21", "chr22"]
 
 

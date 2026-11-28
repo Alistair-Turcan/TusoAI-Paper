@@ -1,4 +1,4 @@
-"""Locked shared fusion rule. No benchmark, feature-name or outcome argument.
+"""Locked shared fusion rule.
 
 Inputs are the existing packaged predictor features, not raw sequences.
 Upstream predictor banks/normalizations still differ between applications.
@@ -77,20 +77,20 @@ def score(features, groups, mutation_counts):
     if X.shape[1] > 1:
         off = np.abs(C.copy())
         np.fill_diagonal(off, 0.)
-        global_prior = global_consensus*(1-off.max(axis=1))
+        global_weights = global_consensus*(1-off.max(axis=1))
     else:
-        global_prior = global_consensus
+        global_weights = global_consensus
     result = np.empty(len(X))
     for idx in indices:
         n = len(idx)
         if n < MIN_LOCAL:
-            w = global_prior
+            w = global_weights
         else:
             single = k[idx] == 1
             fit = idx[single] if single.sum() >= MIN_SINGLES else idx
             local, _ = _weights(X[fit], reference=global_consensus)
             lam = n/(n+SHRINKAGE)
-            w = lam*local+(1-lam)*global_prior
+            w = lam*local+(1-lam)*global_weights
         result[idx] = sum(w[j]*X[idx, j] for j in range(X.shape[1]))/k[idx]
     if not np.isfinite(result).all():
         raise ValueError("Nonfinite fusion result")

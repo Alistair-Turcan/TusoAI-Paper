@@ -1,19 +1,7 @@
-import time
+"""Multinomial-Dirichlet deconvolution of spatial spots (v7)."""
+
 import numpy as np
 import pandas as pd
-
-
-# ============================================================================
-# TusoAI DataTask placeholders (baseline = exact no-ops).
-#
-# Each function is wired into deconvolve_spots at a semantically meaningful
-# point and, in the baseline, returns its input unchanged so the method is
-# byte-equivalent to the v7-best seed. TusoAI may implement each body to read a
-# prepared, leakage-safe prior staged under
-#   /mnt/shared-workspace/tusoai/spatialbench_v10/data/<source>/processed/...
-# joined on gene symbol or cell-type name. Candidates must NOT read ground-truth
-# proportions, evaluator internals, or the network.
-# ============================================================================
 
 
 def deconvolve_spots(
@@ -23,9 +11,8 @@ def deconvolve_spots(
     celltypes: list,
 ) -> pd.DataFrame:
     """
-    Multinomial-Dirichlet EM deconvolution (Cell2location-class).
+    Multinomial-Dirichlet EM deconvolution.
     """
-    _t0 = time.perf_counter()
     EPS = 1e-9
 
     spot_index = spot_counts.index
@@ -105,12 +92,12 @@ def deconvolve_spots(
     ct_strength = np.sum(X_raw, axis=0)
     ct_strength = np.maximum(ct_strength, EPS)
     ref_abund = ct_strength / (np.mean(ct_strength) + EPS)
-    rare_prior = np.power(ref_abund + EPS, -0.5)
-    rare_prior = np.clip(rare_prior, np.percentile(rare_prior, 10), np.percentile(rare_prior, 90) + EPS)
-    rare_prior = rare_prior / (np.mean(rare_prior) + EPS)
+    rare_type_weights = np.power(ref_abund + EPS, -0.5)
+    rare_type_weights = np.clip(rare_type_weights, np.percentile(rare_type_weights, 10), np.percentile(rare_type_weights, 90) + EPS)
+    rare_type_weights = rare_type_weights / (np.mean(rare_type_weights) + EPS)
 
     gene_best_ct = np.argmax(X, axis=1)
-    gene_rare_w = rare_prior[gene_best_ct]
+    gene_rare_w = rare_type_weights[gene_best_ct]
 
     gene_w_eff = gene_w * marker_w * entropy_w * gene_rare_w
 
@@ -120,11 +107,9 @@ def deconvolve_spots(
     spot_marker_evidence = (Y_prob @ gene_marker_mass)  # (n_spots, n_ct)
     spot_marker_evidence = np.power(np.maximum(spot_marker_evidence, 0.0) + EPS, 0.5)
     spot_marker_evidence = spot_marker_evidence / (spot_marker_evidence.sum(axis=1, keepdims=True) + EPS)
-    spot_rare_boost = 1.0 + 0.75 * (spot_marker_evidence * rare_prior[None, :])
+    spot_rare_boost = 1.0 + 0.75 * (spot_marker_evidence * rare_type_weights[None, :])
     spot_rare_boost = spot_rare_boost / (spot_rare_boost.mean(axis=1, keepdims=True) + EPS)
 
-    gene_w_eff = apply_housekeeping_prior(common, gene_w_eff, ct_cols)
-    gene_w_eff = apply_marker_prior(common, gene_w_eff, ct_cols, X_raw)
 
     gene_w_eff = np.asarray(gene_w_eff, dtype=np.float64)
     gene_w_eff = np.clip(gene_w_eff, 1e-8, 1e8)
@@ -240,12 +225,9 @@ def deconvolve_spots(
         mu_g = np.empty((G,), dtype=np.float64)
         d_new = np.empty((G,), dtype=np.float64)
 
-        iter_count = 0
-        delta_last = None
         alpha = alpha_vec
 
-        for it in range(EM_ITERS):
-            iter_count = it + 1
+        for _ in range(EM_ITERS):
             np.multiply(X_T, d[None, :], out=X_T_d)
             np.dot(W, X_T_d, out=denomT)
             np.maximum(denomT, EPS, out=denomT)
@@ -283,22 +265,10 @@ def deconvolve_spots(
         pred_prob = np.maximum(pred_prob, EPS)
         logpred = np.log(pred_prob)
         score = float((Y * logpred).sum() / (Y.sum() + EPS))
-        info = {"iter_count": int(iter_count), "delta_last": delta_last}
-        return W, d, score, info
+        return W, score
 
-    W_A, d_A, score_A, info_A = run_em(W_A)
-    W_B, d_B, score_B, info_B = run_em(W_B)
-    W_C, d_C, score_C, info_C = run_em(W_C)
-
-    scores = np.array([score_A, score_B, score_C], dtype=np.float64)
-    best_i = int(np.argmax(scores))
-
-    if best_i == 0:
-        W, d = W_A, d_A
-    elif best_i == 1:
-        W, d = W_B, d_B
-    else:
-        W, d = W_C, d_C
+    fits = [run_em(initial) for initial in (W_A, W_B, W_C)]
+    W, _ = fits[int(np.argmax([score for _, score in fits]))]
 
     W = np.maximum(W, 0.0)
     W = W / (W.sum(axis=1, keepdims=True) + EPS)
@@ -328,7 +298,6 @@ def deconvolve_spots(
         W = np.maximum(W, 0.0)
         W = W / (W.sum(axis=1, keepdims=True) + EPS)
 
-    W = apply_celltype_similarity_prior(W, ct_cols, X_raw)
     W = np.asarray(W, dtype=np.float64)
     W = np.maximum(W, 0.0)
     W = W / (W.sum(axis=1, keepdims=True) + EPS)
@@ -338,73 +307,3 @@ def deconvolve_spots(
         return pd.DataFrame(W_out, index=spot_index, columns=ct_cols)
 
     return pd.DataFrame(W, index=spot_index, columns=ct_cols)
-
-def apply_marker_prior(gene_names, gene_weights, celltypes, sc_means_common):
-    """TusoAI DataTask placeholder #1 (marker / specificity prior).
-
-    Intended use: up-weight cell-type-discriminative genes using a precomputed
-    per-gene x per-cell-type specificity table (Tau, log fold-change, expression
-    entropy) derived ONLY from the reference sc_means. Prepared file:
-      data/marker_prior/processed/marker_prior.parquet
-    Keyed on (dataset-agnostic) gene symbol + cell-type name.
-
-    Parameters
-    ----------
-    gene_names : list[str]         # the G common gene symbols, in matrix order
-    gene_weights : np.ndarray      # (G,) current per-gene multiplicative weights
-    celltypes : list[str]          # cell-type names, matrix column order
-    sc_means_common : np.ndarray   # (G, n_ct) reference means on common genes
-
-    Returns
-    -------
-    np.ndarray of shape (G,)       # possibly-reweighted gene weights.
-    Baseline: returns gene_weights unchanged.
-    """
-    return gene_weights
-
-def apply_celltype_similarity_prior(W, celltypes, sc_means_common):
-    """TusoAI DataTask placeholder #2 (cell-type similarity / lineage prior).
-
-    Intended use: regularize proportions across transcriptionally confusable
-    cell types (e.g., shrink toward lineage groups, or redistribute mass among
-    highly-correlated subtypes) using a precomputed K x K similarity matrix and
-    Cell-Ontology lineage grouping. Prepared files:
-      data/celltype_similarity/processed/celltype_similarity.npz
-      data/celltype_similarity/processed/lineage_groups.json
-    Both keyed on cell-type name.
-
-    Parameters
-    ----------
-    W : np.ndarray                 # (n_spots, n_ct) predicted proportions (row simplex)
-    celltypes : list[str]          # cell-type names, matrix column order
-    sc_means_common : np.ndarray   # (G, n_ct) reference means on common genes
-
-    Returns
-    -------
-    np.ndarray of shape (n_spots, n_ct)   # possibly-adjusted proportions.
-    Baseline: returns W unchanged. Any implementation MUST return a finite,
-    non-negative, row-normalized simplex of the same shape.
-    """
-    return W
-
-def apply_housekeeping_prior(gene_names, gene_weights, celltypes):
-    """TusoAI DataTask placeholder #3 (technical/housekeeping genes).
-
-    Intended use: down-weight or exclude technical / non-informative genes
-    (housekeeping, cell-cycle, mito/ribo) using a curated public gene set keyed
-    on gene symbol (mouse + human). Prepared file:
-      data/technical_genes/processed/technical_genes.parquet
-    Columns: species, gene, category.
-
-    Parameters
-    ----------
-    gene_names : list[str]      # the G common gene symbols, in matrix order
-    gene_weights : np.ndarray   # (G,) current per-gene multiplicative weights
-    celltypes : list[str]       # cell-type names (for species inference)
-
-    Returns
-    -------
-    np.ndarray of shape (G,)    # possibly-reweighted gene weights.
-    Baseline: returns gene_weights unchanged.
-    """
-    return gene_weights

@@ -1,4 +1,3 @@
-### deconvolve
 import numpy as np
 from scipy.optimize import nnls
 
@@ -43,9 +42,6 @@ def _robust_scale_1d(x):
     mad = np.median(np.abs(x - med)) + 1e-8
     return (x - med) / mad
 
-
-def _robust_sigmoid(x):
-    return 1.0 / (1.0 + np.exp(-np.clip(x, -35.0, 35.0)))
 
 
 def _compute_type_stats(sc_log, sc_ct, cell_types):
@@ -107,7 +103,7 @@ def _select_genes(means, vars_, counts, top_k_genes):
     return np.sort(idx.astype(int))
 
 
-def _build_signature(sc_counts, sc_ct, mrna_content_prior, top_k_genes):
+def _build_signature(sc_counts, sc_ct, top_k_genes):
     sc = _to_dense(sc_counts).astype(np.float64, copy=False)
     sc_ct = np.asarray(sc_ct)
     cell_types = sorted(list(set(sc_ct.tolist())))
@@ -122,13 +118,6 @@ def _build_signature(sc_counts, sc_ct, mrna_content_prior, top_k_genes):
     gene_idx = _select_genes(means, vars_, counts, top_k_genes)
     sig = means[gene_idx, :].copy()
     sig_var = vars_[gene_idx, :].copy()
-
-    if mrna_content_prior is not None:
-        prior = np.asarray(mrna_content_prior, dtype=np.float64).reshape(-1)
-        if prior.size == sig.shape[1]:
-            prior = np.maximum(prior, 1e-8)
-            prior = prior / np.exp(np.mean(np.log(prior)))
-            sig = sig * np.power(prior[np.newaxis, :], 0.65)
 
     gene_center = np.median(sig, axis=1, keepdims=True)
     gene_scale = np.sqrt(np.maximum(np.median(sig_var, axis=1, keepdims=True), 1e-8))
@@ -189,7 +178,7 @@ def _simplex_candidates(sig, bulk_vec, gene_weight):
 
 
 def deconvolve(bulk_counts, sc_counts, sc_cell_types, gene_names,
-               bulk_gene_names=None, mrna_content_prior=None,
+               bulk_gene_names=None,
                top_k_genes=2000):
     bulk = _to_dense(bulk_counts).astype(np.float64, copy=False)
     sc_ct = np.asarray(sc_cell_types)
@@ -211,7 +200,7 @@ def deconvolve(bulk_counts, sc_counts, sc_cell_types, gene_names,
     sc_a = _to_dense(sc_counts).astype(np.float64, copy=False)[ref_gidx, :]
 
     sig, gene_idx, cell_types, counts, sig_var = _build_signature(
-        sc_a, sc_ct, mrna_content_prior, top_k_genes
+        sc_a, sc_ct, top_k_genes
     )
 
     bulk_sel = bulk_a[gene_idx, :]
@@ -253,91 +242,3 @@ def deconvolve(bulk_counts, sc_counts, sc_cell_types, gene_names,
     fractions = _normalize_rows(fractions)
 
     return fractions, cell_types
-
-### build_signature
-def build_signature(sc_counts, sc_cell_types, gene_names, mrna_content_prior=None):
-    """Build a cell-type mean signature matrix (genes x cell_types).
-
-    Uses CPM normalization of the single-cell counts, then averages per cell type.
-    Optionally scales each cell type's profile by its mRNA content prior
-    (the SimBu 'silver standard' correction).
-    """
-    # CPM normalize per cell
-    sc = _to_dense(sc_counts)
-    if sc.ndim != 2:
-        raise ValueError("sc_counts must be 2D (genes x cells)")
-    cell_sums = sc.sum(axis=0, keepdims=True)
-    cell_sums[cell_sums == 0] = 1.0
-    sc_cpm = sc * 1e6 / cell_sums  # genes x cells, CPM
-
-    cell_types = sorted(set(sc_cell_types))
-    n_types = len(cell_types)
-    sig = np.zeros((sc_cpm.shape[0], n_types), dtype=np.float64)
-    for j, ct in enumerate(cell_types):
-        mask = np.asarray(sc_cell_types) == ct
-        if mask.sum() == 0:
-            continue
-        sig[:, j] = sc_cpm[:, mask].mean(axis=1)
-
-    # Optional mRNA content scaling (per cell type)
-    if mrna_content_prior is not None:
-        prior = np.asarray(mrna_content_prior, dtype=np.float64)
-        if prior.shape[0] == n_types:
-            sig = sig * prior[None, :]
-
-    return sig, cell_types
-
-### add_mrna_content_prior
-import numpy as np
-
-
-def add_mrna_content_prior(mrna_content_prior, cell_types=None):
-    """Construct a refined per-cell-type scaling vector for mRNA-content bias correction.
-
-    Uses a smooth inverse relationship in log-space so high-mRNA cell types are
-    down-weighted, but with restrained magnitude to avoid overcorrection.
-    """
-    x = np.asarray(mrna_content_prior, dtype=float).reshape(-1)
-    if x.size == 0:
-        return x
-
-    valid = np.isfinite(x) & (x > 0)
-    if not np.any(valid):
-        return np.ones_like(x, dtype=float)
-
-    # Work on a compact copy to avoid mutating the input and to keep NaNs explicit.
-    x = x.copy()
-    x[~valid] = np.nan
-
-    logx = np.log(x)
-    center = np.nanmedian(logx)
-    if not np.isfinite(center):
-        center = np.nanmean(logx)
-    if not np.isfinite(center):
-        return np.ones_like(x, dtype=float)
-
-    # Mild inverse-content correction in log space.
-    # A sublinear exponent keeps the adjustment informative but not extreme.
-    z = logx - center
-    weights = np.exp(-0.58 * z)
-
-    # Robust monotone compression to avoid outlier-driven weights.
-    finite = np.isfinite(weights)
-    if np.any(finite):
-        med = np.nanmedian(weights[finite])
-        if np.isfinite(med) and med > 0:
-            # Compress toward the median while preserving rank order.
-            weights = med + 0.80 * (weights - med)
-
-        lo, hi = np.nanpercentile(weights[finite], [10, 90])
-        if np.isfinite(lo) and np.isfinite(hi) and hi > lo:
-            weights = np.clip(weights, lo, hi)
-
-    # Ensure stability for downstream multiplicative use.
-    mean_val = np.nanmean(weights)
-    if not np.isfinite(mean_val) or mean_val <= 0:
-        return np.ones_like(weights, dtype=float)
-
-    weights = weights / mean_val
-    weights = np.where(np.isfinite(weights) & (weights > 0), weights, 1.0)
-    return weights

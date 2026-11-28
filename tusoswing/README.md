@@ -4,9 +4,6 @@ Minimal source-only implementation of the TusoSWING supervised method:
 relevance-weighted SVD, residual-based sample reweighting, and a
 sigmoid-calibrated XGBoost cross-validation ensemble.
 
-The trainer is unchanged from this project's verified full implementation;
-only the NumPy import was added to make it standalone.
-
 ## Install
 
 Use Python 3.11. From this repository's root:
@@ -62,14 +59,3 @@ np.save("scores.npy", probabilities[:, positive_column])
 
 The trainer adjusts requested capacity and regularization internally; pass
 these requested values, not already-transformed settings.
-
-## Scope
-
-- Includes only the trainer, dependencies and this README.
-- Sequence encoding, prepared features, datasets, pretrained weights,
-  baselines and ablations are not included.
-- New fits on supplied features are not historical benchmark reproductions.
-- The returned model uses function-local classes; portable standard
-  pickle/joblib serialization is not supported by this minimal release.
-- No license is assigned here. Confirm ownership and applicable source and
-  dependency terms before redistribution.

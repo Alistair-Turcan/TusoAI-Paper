@@ -1,5 +1,5 @@
 path	bytes	md5
-README.md	9726	7ba80f630ef218e7e8238df15a99aea3
+README.md	1104	ecff9ce44c087277cefc4a8f9bc2edc7
 data/evaluation_sets/abc_evaluation.tsv	1742002	2e227e8081c41f0ad10ee99067901484
 data/evaluation_sets/crispr_evaluation.tsv	698129	73830bca448604444f368f07ce4bb00b
 data/evaluation_sets/eqtl_evaluation.tsv	1117456	b7e37e888ff6b482ba2827a3c1b6526b
@@ -8,12 +8,11 @@ data/features.parquet	370112176	3bd3bcd3345853f088379e37438be304
 data/features_demo.parquet	25649063	f718d8deeece07d3cbb5b556d4230aeb
 data/predictors_32.txt	739	94f4b0f3b849c29cacea118dd2345077
 data/predictors_55.txt	1483	4fcd124dcb3b7ef5ca275862b86b2262
-data/reference/tusoe2g_published_scores.tsv.gz	89966041	b7cca8a95d3f44d4bc86f23bc1184c52
-docs/FEATURES.md	8090	c46058a0808aeadbf9b184519daac7c1
+docs/FEATURES.md	4337	1bc19c01fa154c80283352eee48bc7b0
 requirements.txt	67	24d654cad6c3dd1b405e4147c48e08b8
-scripts/run_tusoe2g.py	3377	a6b67f9e33977db752df21691721b2d7
+scripts/run_tusoe2g.py	3286	d3bfba657860723bc4427a3865de1624
 tusoe2g/__init__.py	684	954238e4fba30ecef4b0d364eecb96b8
-tusoe2g/data.py	1876	41f5135ca9be64587bd088256f78e2fa
+tusoe2g/data.py	1791	019dd92d7f544c3cce1cb6593c4b7af2
 tusoe2g/evaluate.py	2774	b833ad32d07c2789625176afa25346cf
-tusoe2g/loco.py	1579	fa73951bbf21e3f190ce2a37ea8c586e
-tusoe2g/model.py	20740	fe88be7c631a77037bfcfa22f9c34fa7
+tusoe2g/loco.py	1343	b2bad5fdea7b16b17e6c5ebe06b56f3a
+tusoe2g/model.py	19851	e9ed7ddb96606b7cbc81ddfddccff835

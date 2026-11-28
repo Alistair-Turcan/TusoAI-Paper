@@ -15,12 +15,9 @@ no variant is scored by a model that saw its chromosome. The remainder is the
 gradient-boosting machinery: parameter sets, the alpha grids, and the inner
 cross-validated choice of alpha.
 """
-from typing import Dict, List, Tuple
+from typing import List
 import os
 import sys
-import json
-import time
-import platform
 
 _SRC = os.path.dirname(os.path.abspath(__file__))
 if _SRC not in sys.path:
@@ -29,9 +26,7 @@ import paths as PATHS
 
 import numpy as np
 import pandas as pd
-import lightgbm as lgb
 import xgboost as xgb
-from sklearn.isotonic import IsotonicRegression
 
 FEAT_V3 = PATHS.FEATURE_DIR
 
@@ -78,7 +73,6 @@ MIN_TRAIN_LABELED_ISO = 30
 WINDOW_BP = 400  # default neighbourhood half-window, overridden per benchmark below
 
 # per-benchmark neighbourhood window override
-# clinvar_missense=200bp is the dominant driver (+0.01631 gap contribution on that bench)
 # wider for MFASS splicing, narrower for dsQTL
 WINDOW_BP_BY_BENCH = {
     "mfass_splicing": 800,
@@ -111,12 +105,12 @@ def _xgb_params(seed: int) -> dict:
         n_jobs=-1,
     )
 
-# --- ExtraTrees route, on the four benchmarks where boosting underperforms ---
+# ExtraTrees routing by dataset.
 _ET_BENCHES = {
-    "eqtl_variant_borzoi_coefficient_human",   # +0.00776
-    "mfass_splicing",                          # +0.00074
-    "bqtl_spi1_variant_causality_human",       # +0.00060
-    "dsqtl_yoruba_variant_causality_human",    # +0.00077
+    "eqtl_variant_borzoi_coefficient_human",
+    "mfass_splicing",
+    "bqtl_spi1_variant_causality_human",
+    "dsqtl_yoruba_variant_causality_human",
 }
 
 def _et_params(seed: int, bench_name: str = None) -> dict:

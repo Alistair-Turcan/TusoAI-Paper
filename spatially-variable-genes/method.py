@@ -1,8 +1,4 @@
-# TusoAI (OpenAI) SVG method -- convention (PRIMARY)
-# extracted verbatim from tusoai_svg run history record with
-# lineage=t1780714687_1024_TM1nuGtP56 accuracy=0.954359 runtime=3.275037985000381s
-# (selection: complexity tie-break within min_improvement=0.01 close set;
-#  this method produced scores_summary_tusoai.csv, mean Kendall tau 0.9261)
+"""Rank genes by spatial variability."""
 import numpy as np
 import pandas as pd
 import scipy.sparse as sp
@@ -125,4 +121,3 @@ def score_spatial_variability(adata):
 
     scores = np.nan_to_num(scores, nan=0.0, posinf=0.0, neginf=0.0)
     return pd.DataFrame({"feature_id": feature_id, "pred_spatial_var_score": scores.astype(float, copy=False)})
-

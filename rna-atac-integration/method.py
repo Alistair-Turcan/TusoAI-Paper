@@ -221,7 +221,6 @@ def _batch_balanced_diffusion(emb: np.ndarray, batch: np.ndarray, k: int = 20, m
         m = end - start
         chosen = np.empty((m, k), dtype=np.int64)
         for i in range(m):
-            bi = batch[start + i]
             # Sort candidates by similarity descending
             order = np.argsort(cand_sim[i])[::-1]
             idxs = cand_idx[i, order]
@@ -264,7 +263,6 @@ def _batch_balanced_diffusion(emb: np.ndarray, batch: np.ndarray, k: int = 20, m
 
         # diffusion: weighted average by similarity (ReLU)
         # Compute weights
-        Wsim = (X[chosen.reshape(-1)]).reshape(m, k, -1)  # not used; keep below
         # weights from dot-product similarity using normalized X
         # We can recompute similarity to avoid storing S for selected indices.
         Xi_sel = X[chosen.reshape(-1)].reshape(m, k, X.shape[1])

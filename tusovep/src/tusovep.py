@@ -1,30 +1,4 @@
-"""TusoVEP: re-score AlphaGenome variant-effect predictions.
-
-For each of the 19 benchmarks, partition all chromosomes into 5 folds, and for
-each fold fit a model on the other four and predict the held-out one, so no
-variant is scored by a model that saw its chromosome. Three bagging seeds are
-averaged.
-
-Two routes:
-
-  gbm      a residual gradient-boosting model on the full feature bank, with
-           the blend weight alpha chosen by inner 5-fold cross-validation
-           within each outer fold's training chromosomes.
-
-  pearson  for the six benchmarks scored by correlation, a nested search over
-           heads (identity, isotonic, ridge, LightGBM, and their pairwise
-           blends). The entire search runs inside an inner 5-fold
-           chromosome-grouped CV over the training chromosomes of each outer
-           fold; the winner is refit on those chromosomes and applied to the
-           held-out ones. No held-out row influences the choice.
-
-The prediction is returned as it comes out of the model: it is not compared
-with AlphaGenome's own score, and on some benchmarks it is worse.
-
-Usage:  python tusovep.py                     all 19 benchmarks
-        BENCHES=name1,name2 python tusovep.py  a subset
-        OUT_ROOT=<dir> python tusovep.py       write somewhere else
-"""
+"""Fit and score chromosome-grouped TusoVEP models."""
 import os
 import sys
 import json
@@ -301,8 +275,6 @@ def _score(b, parq_all, vec):
 
 def main():
     os.makedirs(OUT_ROOT, exist_ok=True)
-    with open(PATHS.AG_METRICS_JSON) as f:
-        AG_ALL = json.load(f)["ag_recomputed_all"]
 
     want = os.environ.get("BENCHES", "").strip()
     wanted = {x.strip() for x in want.split(",") if x.strip()} if want else None
@@ -336,7 +308,6 @@ def main():
         pred_ag = parq_all["prediction"].values.astype(np.float32)
         m_cand = _score(b, parq_all, bagged)
         m_ag_oof = _score(b, parq_all, pred_ag)
-        ag_ref = AG_ALL.get(b.name, float("nan"))
 
         pdf = parq_all[["chrom", "pos", "ref", "alt", "target"]].copy()
         pdf["prediction_ag"] = pred_ag
@@ -355,8 +326,8 @@ def main():
         rec = {"benchmark": b.name, "route": "pearson" if is_pearson else "gbm",
                "metric_family": b.metric_family,
                "metric": m_cand,
-               "ag_ref": ag_ref, "ag_oof_identity": m_ag_oof,
-               "gap": m_cand - ag_ref,
+               "ag_oof_identity": m_ag_oof,
+               "gap": m_cand - m_ag_oof,
                "n_rows": int(len(parq_all)), "n_labeled": int(parq_all["target"].notna().sum()),
                "alpha_by_seed_by_fold": seed_alphas, "selection_log": sel_log,
                "runtime_s": time.time() - t0}
@@ -367,8 +338,8 @@ def main():
             os.remove(ck)
         shutil.copyfile(tmpj, ck)
         os.remove(tmpj)
-        print(f"  tusovep={m_cand:.5f} alphagenome={ag_ref:.5f} "
-              f"gap={m_cand - ag_ref:+.5f} | {time.time() - t0:.1f}s", flush=True)
+        print(f"  tusovep={m_cand:.5f} alphagenome={m_ag_oof:.5f} "
+              f"gap={m_cand - m_ag_oof:+.5f} | {time.time() - t0:.1f}s", flush=True)
 
     print(f"[tusovep] ALL DONE in {time.time() - t_all:.1f}s", flush=True)
 

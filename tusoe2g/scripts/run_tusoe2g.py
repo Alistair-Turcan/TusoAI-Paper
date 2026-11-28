@@ -3,13 +3,13 @@
 
 Examples
     # fast first run: chr18/chr21/chr22 from the demo slice, which carries all
-    # training rows and so reproduces the published scores for those chromosomes
+    # training rows
     python scripts/run_tusoe2g.py --demo --out scores_demo.tsv.gz
 
     # one held-out chromosome from the full table
     python scripts/run_tusoe2g.py --chromosomes chr22 --out scores_chr22.tsv.gz
 
-    # the full published run: all 22 autosomes
+    # full dataset: all 22 autosomes
     python scripts/run_tusoe2g.py --out scores_all.tsv.gz
 
     # the 32-feature pgBoost baseline instead of TusoE2G
@@ -50,7 +50,7 @@ def main() -> int:
     ap.add_argument("--seed", type=int, default=MODEL_SEED, help="model seed")
     args = ap.parse_args()
 
-    # global seeds, as in the published run
+    # Set random seeds.
     random.seed(SEED)
     np.random.seed(SEED)
     os.environ["PYTHONHASHSEED"] = str(SEED)

@@ -155,10 +155,7 @@ def build_shared_features(dataset: str) -> dict:
     mean_baseline = stage['mean_baseline']
     gene_names = stage['gene_names']
 
-    # v1 mapped every PerturbHD-family donor onto the K562 dependency block by
-    # accident (no HepG2/Jurkat entry in DEPMAP_MAP). The sealed v2 run used
-    # the dataset's own line, so assert the two routes agree rather than
-    # trusting the fallback.
+    # Check that the dataset key and donor resolve to the same dependency block.
     expected = DS_TO_DEPMAP_KEY[dataset]
     resolved = resolve_depmap_line(donor_id)
     if resolved != expected:

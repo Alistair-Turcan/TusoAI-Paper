@@ -185,7 +185,7 @@ def predict_systema(panel_master, seed: int,
 
     # test_idx=te restricts the ridge / kNN / binary arms to the test rows, so
     # the adaptive kNN bandwidth is the median over the test batch. This is the
-    # batching the sealed Systema run used; the other four benchmarks predict
+    # batching used by Systema; the other workflows predict
     # every row in one batch (test_idx=None).
     Y_test = head_predict(E, tr, Y_train_post, cfg, test_idx=te)
     return Y_test

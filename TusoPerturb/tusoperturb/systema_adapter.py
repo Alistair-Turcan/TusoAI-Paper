@@ -149,10 +149,6 @@ def _depmap_matrix(cell_line: str):
 
 
 # Donor -> vendored DepMap cell line.
-#
-# v1 had no HepG2 or Jurkat entry, so every PerturbHD-family dataset that went
-# through this adapter silently took the K562 dependency block. The sealed v2
-# run carried each dataset's own line, so the map does too.
 DEPMAP_MAP = {
     # Lines vendored under data/embeddings/depmap_essentiality/.
     "K562": "K562",
