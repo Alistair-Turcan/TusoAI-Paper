@@ -1,0 +1,6 @@
+# Tested runtime versions (Python 3.11). Install the repository using these constraints.
+numpy==2.1.0
+scipy==1.15.0
+scikit-learn==1.7.1
+pandas==2.3.1
+pyarrow==23.0.1

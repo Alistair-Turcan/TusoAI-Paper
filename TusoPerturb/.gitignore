@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+build/
+dist/
+outputs/
+/E.npz
+/P.npy
+/Y_train.npy
+/train_idx.npy
+/test_idx.npy
+.DS_Store

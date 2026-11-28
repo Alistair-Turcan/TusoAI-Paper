@@ -1,0 +1,37 @@
+{
+ "axis": "model",
+ "module": [
+  "postcal"
+ ],
+ "heads": {
+  "shared": {
+   "knn_tau": 7.0,
+   "knn_feat_pow": 4.0,
+   "shrink": 1.4
+  },
+  "perturbhd_hit": {
+   "knn_feat_weight": "target_corr",
+   "knn_feat_pow": 2.0,
+   "weights": [
+    0.1,
+    0.55,
+    0.35
+   ]
+  }
+ },
+ "params": {
+  "cal": {
+   "kappa": 0.25,
+   "folds": 5,
+   "amp": 0.9,
+   "slots": [
+    "cellsim",
+    "scperturb",
+    "perturbhd_reg",
+    "systema",
+    "perturbhd_hit"
+   ]
+  }
+ },
+ "id": "Y02"
+}

@@ -1,0 +1,142 @@
+{
+  "method": "TusoMissense",
+  "scorer_sha256": "eec61de4fb4a07bde8f67374b525a10bbdd33b87e8c62938419164d867de129b",
+  "data_scope": "All frozen prepared inputs needed for fusion; no outcome labels, comparator scores, raw resources or pretrained checkpoints.",
+  "collection_dependent": true,
+  "storage_shards_must_be_combined_before_scoring": true,
+  "datasets": {
+    "clinical": {
+      "rows": 20727,
+      "columns": [
+        "gene",
+        "mutant1",
+        "b15",
+        "m3b",
+        "esmc",
+        "phylop",
+        "spliced",
+        "mutctx",
+        "e1v",
+        "prosst",
+        "contacts10",
+        "phylop_site",
+        "phylop_max3",
+        "esmc6b"
+      ],
+      "feature_columns": [
+        "b15",
+        "m3b",
+        "esmc",
+        "phylop",
+        "spliced",
+        "mutctx",
+        "e1v",
+        "prosst",
+        "contacts10",
+        "phylop_site",
+        "phylop_max3",
+        "esmc6b"
+      ],
+      "id_columns": [
+        "gene",
+        "mutant1"
+      ],
+      "group_column": "gene",
+      "mutation_count_column": null,
+      "upstream_collection": "ClinVar-derived frozen clinical collection",
+      "prepared_source_name": "clinical_features.parquet",
+      "prepared_source_sha256": "c975e1a8c8e9c292418912d8670cf5597e1c933cc604fd6f31febb7adc637d52",
+      "files": [
+        {
+          "name": "clinical.parquet",
+          "rows": 20727,
+          "bytes": 1476583,
+          "sha256": "f3361aaee855565d8de3ffb8cb45fd14c3fdeb129c2fd0cb431dd697fbdf97fd"
+        }
+      ]
+    },
+    "dms": {
+      "rows": 2465767,
+      "columns": [
+        "DMS_id",
+        "mutant",
+        "nmut",
+        "site2w",
+        "15b",
+        "saprot",
+        "prosst",
+        "if1",
+        "e1v",
+        "af_sasa",
+        "af_contacts",
+        "helixdelta",
+        "sheetdelta"
+      ],
+      "feature_columns": [
+        "site2w",
+        "15b",
+        "saprot",
+        "prosst",
+        "if1",
+        "e1v",
+        "af_sasa",
+        "af_contacts",
+        "helixdelta",
+        "sheetdelta"
+      ],
+      "id_columns": [
+        "DMS_id",
+        "mutant"
+      ],
+      "group_column": "DMS_id",
+      "mutation_count_column": "nmut",
+      "upstream_collection": "ProteinGym substitution collection (217 assays)",
+      "prepared_source_name": "dms_features.parquet",
+      "prepared_source_sha256": "26f0597d445a8d57e27d74cf7877efcc3123012247f4ece1b67ddfc3d090a188",
+      "files": [
+        {
+          "name": "dms-000.parquet",
+          "rows": 400000,
+          "bytes": 23167405,
+          "sha256": "384a76393c4c5db209e099d878f00080513759690e5d3be337435b54229b8b72"
+        },
+        {
+          "name": "dms-001.parquet",
+          "rows": 400000,
+          "bytes": 20518272,
+          "sha256": "be5229004072b8f4bb8812af1787a1a29faee0c504228f487d18f95ca33ec530"
+        },
+        {
+          "name": "dms-002.parquet",
+          "rows": 400000,
+          "bytes": 21543598,
+          "sha256": "3beb0298b92865e5da135f738dabe745ab843ae4a2a74446322630094c9343a9"
+        },
+        {
+          "name": "dms-003.parquet",
+          "rows": 400000,
+          "bytes": 23185158,
+          "sha256": "26225c0118936aaffb748555ca8b9c833cc5e4802637197d0e688eacdf4b7f23"
+        },
+        {
+          "name": "dms-004.parquet",
+          "rows": 400000,
+          "bytes": 19616244,
+          "sha256": "914cc5765be9b8625e6189e34b60aa755a6da2b9ca2af325413507295e008911"
+        },
+        {
+          "name": "dms-005.parquet",
+          "rows": 400000,
+          "bytes": 19652842,
+          "sha256": "b60da635606538f2e4f0d41657f126c9579257e1435f9941fff7b68733bdd771"
+        },
+        {
+          "name": "dms-006.parquet",
+          "rows": 65767,
+          "bytes": 3740264,
+          "sha256": "0feb3f9e9b326cc381a1d44549d1f3b59e6bbdaafac818fe82120ef5d28b52ae"
+        }
+      ]
+    }
+  }
+}

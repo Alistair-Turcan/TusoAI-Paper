@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tusoperturb-v3"
+version = "3.0.0"
+description = "Final TusoPerturb Y02 method with its complete 8700-dimensional reference feature space."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = [
+    "numpy>=1.26,<3",
+    "scipy>=1.11",
+    "scikit-learn>=1.4",
+    "pandas>=2.0",
+    "pyarrow>=14",
+]
+
+[project.scripts]
+tusoperturb = "tusoperturb_v3.run:main"
+
+[tool.setuptools.packages.find]
+include = ["tusoperturb", "tusoperturb_v3"]
+namespaces = false
+
+[tool.setuptools.package-data]
+tusoperturb = [
+    "data/embeddings/ref/*",
+    "data/embeddings/depmap_essentiality/*",
+    "data/embeddings/coessentiality/*",
+]
+tusoperturb_v3 = ["configs/final_Y02.json"]
