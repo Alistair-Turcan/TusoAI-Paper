@@ -86,9 +86,15 @@ through `TUSOPERTURB_MEAN_EFFECT_DIR`; these are not bundled.
 
 ## TusoE2G
 
-Supply the actual full prepared table as **`tusoe2g/data/features.parquet`**
-(relative to the repository root). It is not bundled: the original upload
-contained an LFS pointer, not the table itself.
+The full prepared feature table is available at
+`tusoe2g/data/features.parquet` through Git LFS. If your checkout contains
+only an LFS pointer, install Git LFS and run these commands from the
+repository root:
+
+```bash
+git lfs install
+git lfs pull --include="tusoe2g/data/features.parquet"
+```
 
 The table must contain the 55 predictors listed in `data/predictors_55.txt`,
 plus `snp`, `gene`, `chr`, `positive`, and `train_include`. Keep training rows
