@@ -10,8 +10,8 @@ import scanpy as sc
 
 
 def _res_search_leiden(adata, target_k, seed, res_lo=0.05, res_hi=3.0, n_iter=28):
-    """Bisection resolution search for Leiden to land on exactly target_k clusters.
-    Returns the label array if exact-k is achieved, else None."""
+
+
     lo, hi = res_lo, res_hi
     for _ in range(n_iter):
         res = 0.5 * (lo + hi)

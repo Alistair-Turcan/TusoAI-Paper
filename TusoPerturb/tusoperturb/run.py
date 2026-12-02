@@ -1,27 +1,3 @@
-"""Command-line entry point for TusoPerturb v3.
-
-Three subcommands, all runnable with nothing but this repository:
-
-    python -m tusoperturb_v3.run resolve
-    python -m tusoperturb_v3.run features --genes TP53,MYC,EGFR --donor K562 \
-                                          --out E.npz
-    python -m tusoperturb_v3.run predict  --features E.npz --targets Y.npy \
-                                          --train-idx train.npy --slot cellsim \
-                                          --out P.npy
-
-`resolve` prints exactly what a spec resolves to -- module stack, how `params`
-were nested, and every `HeadConfig` field that differs from the published
-package -- and is the fastest way to confirm a hand-written spec means what you
-intended.
-
-`features` builds the shared 8700-D matrix for any list of gene symbols from the
-reference data included in `tusoperturb/data/embeddings/`. Nothing external is needed. The
-`perturb_2026` stage loader that `tusoperturb.feature_builder.build_shared_features`
-needs is only required to reproduce the *benchmark* panels and targets, not to
-build features for your own perturbation list.
-
-`predict` fits the model on your own targets and writes predictions.
-"""
 from __future__ import annotations
 
 import argparse
@@ -32,10 +8,9 @@ import numpy as np
 
 from . import spec as S
 
-DEFAULT_SPEC = Path(__file__).resolve().parent / "configs" / "final_Y02.json"
+DEFAULT_SPEC = Path(__file__).resolve().parent / "final_Y02.json"
 
 
-# ------------------------------------------------------------------- helpers
 def _read_genes(args) -> list:
     if args.genes and args.genes_file:
         raise SystemExit("give --genes or --genes-file, not both")
@@ -56,7 +31,6 @@ def _load_matrix(path: str) -> np.ndarray:
     return np.asarray(np.load(p), dtype=np.float32)
 
 
-# ------------------------------------------------------------------ resolve
 def cmd_resolve(args) -> int:
     sp = S.load_spec(args.spec)
     m = S.Model(sp)
@@ -81,7 +55,6 @@ def cmd_resolve(args) -> int:
     return 0
 
 
-# ----------------------------------------------------------------- features
 def cmd_features(args) -> int:
     from tusoperturb.feature_builder import build_features
     genes = _read_genes(args)
@@ -99,7 +72,6 @@ def cmd_features(args) -> int:
     return 0
 
 
-# ------------------------------------------------------------------ predict
 def cmd_predict(args) -> int:
     sp = S.load_spec(args.spec)
     E = _load_matrix(args.features)
@@ -121,8 +93,8 @@ def cmd_predict(args) -> int:
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(prog="tusoperturb_v3.run",
-                                 description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(prog="tusoperturb.run",
+                                 description="Command-line entry point for TusoPerturb.")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     r = sub.add_parser("resolve", help="show what a spec resolves to")

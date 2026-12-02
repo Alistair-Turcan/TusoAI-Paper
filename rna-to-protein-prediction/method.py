@@ -7,7 +7,7 @@ def fit_predict(train_adata, test_adata):
     from sklearn.model_selection import KFold
     from sklearn.preprocessing import StandardScaler
 
-    # ---- shared genes, preserving train order ----
+
     genes_inter = train_adata.var_names.intersection(test_adata.var_names, sort=False)
     prot_obj = train_adata.obsm["protein_expression"]
     prot_cols = getattr(
@@ -28,7 +28,7 @@ def fit_predict(train_adata, test_adata):
             columns=prot_cols,
         )
 
-    # ---- helper preprocessing ----
+
     def _as_gene_strings(names):
         return np.asarray([str(x) for x in names], dtype=object)
 
@@ -129,7 +129,7 @@ def fit_predict(train_adata, test_adata):
         return Ztr, Zte, svd
 
     def _build_gene_module_membership(components, n_modules):
-        # components: (n_components, n_genes)
+
         if components is None or components.shape[0] < 2:
             return None
         m = int(min(n_modules, components.shape[0]))
@@ -145,7 +145,7 @@ def fit_predict(train_adata, test_adata):
 
         counts = memb.sum(axis=0, keepdims=True)
         if np.any(counts <= 0):
-            # deterministic fallback: distribute genes by dominant component rank among active modules
+
             active = np.where(counts.ravel() > 0)[0]
             if active.size >= 2:
                 labels = np.mod(labels, active.size)
@@ -176,7 +176,7 @@ def fit_predict(train_adata, test_adata):
         return recon
 
     def _covariance_recolor(train_oof, train_true, test_pred, shrink=0.25, eps=1e-4):
-        # Conservative whitening/recoloring in protein space, blended toward identity.
+
         if train_oof.shape[0] < 4 or train_oof.shape[1] < 2:
             return test_pred
 
@@ -205,7 +205,7 @@ def fit_predict(train_adata, test_adata):
         sqrt_t = (evec_t * np.sqrt(eval_t)[None, :]) @ evec_t.T
         A = invsqrt_p @ sqrt_t
 
-        # Blend recoloring with identity for stability across panels.
+
         A = (1.0 - shrink) * np.eye(d, dtype=np.float32) + shrink * A.astype(np.float32, copy=False)
 
         centered = test_pred - mu_p
@@ -213,7 +213,7 @@ def fit_predict(train_adata, test_adata):
         np.nan_to_num(recol, copy=False)
         return recol.astype(np.float32, copy=False)
 
-    # ---- RNA preprocessing on shared genes ----
+
     tr = train_adata[:, genes_inter]
     te = test_adata[:, genes_inter]
 
@@ -222,23 +222,22 @@ def fit_predict(train_adata, test_adata):
     Xtr_raw = tr.X
     Xte_raw = te.X
 
-    # size factors from non-mito genes if available, else fall back to total library size
+
     sf_tr, lib_tr, det_tr, mt_frac_tr = _raw_summaries_and_size_factor(Xtr_raw, mito_mask)
     sf_te, lib_te, det_te, mt_frac_te = _raw_summaries_and_size_factor(Xte_raw, mito_mask)
 
-    # Two complementary RNA views:
-    # 1) normalized log1p composition view
+
     Xtr_norm = _normalize_log1p_by_size_factor(Xtr_raw, sf_tr)
     Xte_norm = _normalize_log1p_by_size_factor(Xte_raw, sf_te)
-    # 2) raw-count amplitude view with a gentler sqrt transform
+
     Xtr_rawview = _normalize_sqrt_by_size_factor(Xtr_raw, sf_tr)
     Xte_rawview = _normalize_sqrt_by_size_factor(Xte_raw, sf_te)
 
-    # pooled latent bases (RNA only, unlabeled)
+
     Ztr_norm, Zte_norm, norm_svd = _fit_pooled_svd_view(Xtr_norm, Xte_norm, max_comp=160)
     Ztr_rawv, Zte_rawv, raw_svd = _fit_pooled_svd_view(Xtr_rawview, Xte_rawview, max_comp=96)
 
-    # data-driven gene-module subnetworks from SVD loadings
+
     n_modules_norm = int(np.clip(max(4, int(np.sqrt(len(genes_inter)) // 4)), 4, 12))
     n_modules_raw = int(np.clip(max(4, int(np.sqrt(len(genes_inter)) // 5)), 4, 10))
 
@@ -250,12 +249,12 @@ def fit_predict(train_adata, test_adata):
     modtr_raw = _module_scores_from_expr(Xtr_rawview, memb_raw)
     modte_raw = _module_scores_from_expr(Xte_rawview, memb_raw)
 
-    # ---- add RNA QC covariates from raw counts ----
+
     qc_tr = np.column_stack([np.log1p(sf_tr), np.log1p(det_tr), mt_frac_tr]).astype(np.float32)
     qc_te = np.column_stack([np.log1p(sf_te), np.log1p(det_te), mt_frac_te]).astype(np.float32)
     qc_tr, qc_te, _ = _safe_standardize_train_test(qc_tr, qc_te)
 
-    # Standardize latent blocks and append QC + module blocks
+
     norm_scaler = StandardScaler(with_mean=True, with_std=True)
     Ztr_norm_s = norm_scaler.fit_transform(np.asarray(Ztr_norm, dtype=np.float32)).astype(np.float32, copy=False)
     Zte_norm_s = norm_scaler.transform(np.asarray(Zte_norm, dtype=np.float32)).astype(np.float32, copy=False)
@@ -297,7 +296,7 @@ def fit_predict(train_adata, test_adata):
     np.nan_to_num(Xtr_feat, copy=False)
     np.nan_to_num(Xte_feat, copy=False)
 
-    # ---- target ADT: log1p + standardize ----
+
     Y = np.asarray(prot_obj, dtype=np.float32)
     Y = np.maximum(Y, 0.0)
     Y_log = np.log1p(Y).astype(np.float32, copy=False)
@@ -306,7 +305,7 @@ def fit_predict(train_adata, test_adata):
     Yz = y_scaler.fit_transform(Y_log).astype(np.float32, copy=False)
     np.nan_to_num(Yz, copy=False)
 
-    # ---- learn a protein co-expression manifold in standardized ADT space ----
+
     n_adt_comp = min(32, n_prot - 1, n_train - 1)
     adt_svd = None
     F = None
@@ -320,7 +319,7 @@ def fit_predict(train_adata, test_adata):
         Yz_resid = (Yz - Yz_shared).astype(np.float32, copy=False)
         np.nan_to_num(Yz_resid, copy=False)
 
-    # ---- fallback for extremely small training sets ----
+
     if n_train < 2:
         pred_log = np.repeat(Y_log.mean(axis=0, keepdims=True), n_test, axis=0)
         pred = np.expm1(np.clip(pred_log, -6.0, 12.0))
@@ -328,7 +327,7 @@ def fit_predict(train_adata, test_adata):
         np.clip(pred, 0.0, None, out=pred)
         return pd.DataFrame(pred.astype(np.float32, copy=False), index=test_index, columns=prot_cols)
 
-    # ---- deterministic ensemble: shared factor + residual head + direct correction ----
+
     n_splits = 4 if n_train >= 160 else 3 if n_train >= 60 else 2
     n_splits = min(n_splits, n_train)
     if n_splits < 2:
@@ -339,7 +338,7 @@ def fit_predict(train_adata, test_adata):
     test_z_acc = np.zeros((n_test, n_prot), dtype=np.float32)
     oof_z = np.zeros((n_train, n_prot), dtype=np.float32)
 
-    # Light, stable regularization defaults for transfer robustness
+
     alpha_direct = 3.0
     alpha_shared = 1.6
     alpha_resid = 10.0
@@ -348,20 +347,20 @@ def fit_predict(train_adata, test_adata):
         X_tr_fold = Xtr_feat[tr_idx]
         X_va_fold = Xtr_feat[va_idx]
 
-        # direct full-target correction
+
         ridge_direct = Ridge(alpha=alpha_direct, fit_intercept=True)
         ridge_direct.fit(X_tr_fold, Yz[tr_idx])
         pred_va_direct = ridge_direct.predict(X_va_fold).astype(np.float32, copy=False)
         pred_te_direct = ridge_direct.predict(Xte_feat).astype(np.float32, copy=False)
 
         if adt_svd is not None and F is not None and Yz_resid is not None:
-            # shared low-rank protein program
+
             ridge_shared = Ridge(alpha=alpha_shared, fit_intercept=True)
             ridge_shared.fit(X_tr_fold, F[tr_idx])
             pred_va_shared = _reconstruct_factor_scores(adt_svd, ridge_shared.predict(X_va_fold), n_prot)
             pred_te_shared = _reconstruct_factor_scores(adt_svd, ridge_shared.predict(Xte_feat), n_prot)
 
-            # explicit residual head capturing marker-specific deviations after removing shared structure
+
             ridge_resid = Ridge(alpha=alpha_resid, fit_intercept=True)
             ridge_resid.fit(X_tr_fold, Yz_resid[tr_idx])
             pred_va_resid = ridge_resid.predict(X_va_fold).astype(np.float32, copy=False)
@@ -370,7 +369,7 @@ def fit_predict(train_adata, test_adata):
             pred_va_decomp = pred_va_shared + 0.35 * pred_va_resid
             pred_te_decomp = pred_te_shared + 0.35 * pred_te_resid
 
-            # re-impose the learned ADT manifold to keep covariance structure stable
+
             pred_va_decomp = 0.70 * pred_va_decomp + 0.30 * _reconstruct_factor_scores(
                 adt_svd, adt_svd.transform(pred_va_decomp), n_prot
             )
@@ -378,7 +377,7 @@ def fit_predict(train_adata, test_adata):
                 adt_svd, adt_svd.transform(pred_te_decomp), n_prot
             )
 
-            # blend direct and decomposed branches
+
             pred_va = 0.55 * pred_va_direct + 0.45 * pred_va_decomp
             pred_te = 0.55 * pred_te_direct + 0.45 * pred_te_decomp
         else:
@@ -393,11 +392,11 @@ def fit_predict(train_adata, test_adata):
 
     test_z = test_z_acc / float(n_splits)
 
-    # ---- inverse target standardization -> log1p ADT space ----
+
     oof_log = y_scaler.inverse_transform(oof_z).astype(np.float32, copy=False)
     test_log = y_scaler.inverse_transform(test_z).astype(np.float32, copy=False)
 
-    # ---- per-protein affine calibration from OOF predictions ----
+
     x_mean = oof_log.mean(axis=0)
     y_mean = Y_log.mean(axis=0)
     x_center = oof_log - x_mean
@@ -414,7 +413,7 @@ def fit_predict(train_adata, test_adata):
     oof_log_cal = oof_log * slope[None, :] + intercept[None, :]
     test_log_cal = test_log * slope[None, :] + intercept[None, :]
 
-    # ---- covariance recoloring in protein space to better match CMD ----
+
     test_log_cal = _covariance_recolor(
         oof_log_cal.astype(np.float32, copy=False),
         Y_log.astype(np.float32, copy=False),
@@ -423,7 +422,7 @@ def fit_predict(train_adata, test_adata):
         eps=1e-4,
     )
 
-    # ---- back to raw count space, non-negative and finite ----
+
     test_log_cal = np.clip(test_log_cal, -6.0, 12.0)
     pred = np.expm1(test_log_cal).astype(np.float32, copy=False)
     np.nan_to_num(pred, copy=False, nan=0.0, posinf=0.0, neginf=0.0)

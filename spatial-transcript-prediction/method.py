@@ -1,4 +1,3 @@
-"""Predict unmeasured spatial expression using a single-cell RNA reference."""
 from __future__ import annotations
 
 import numpy as np
@@ -29,7 +28,7 @@ def _is_likely_log1p(M, rng):
 
 
 def _to_cp10k(M, rng, axis=1):
-    """Return (cp10k_linear, cp10k_log, scale_to_raw) with scale_to_raw = lib/1e4."""
+
     M = np.asarray(M, dtype=np.float64)
     raw = M.copy()
     if _is_likely_log1p(M, rng):
@@ -42,7 +41,6 @@ def _to_cp10k(M, rng, axis=1):
     cp10k_lin = raw / lib_safe * 1e4
     cp10k_log = np.log1p(np.maximum(cp10k_lin, 0.0))
     return raw, cp10k_lin, cp10k_log, scale_to_raw
-
 
 
 def predict_spatial_expression(spatial_shared, scrna_shared, scrna_targets,

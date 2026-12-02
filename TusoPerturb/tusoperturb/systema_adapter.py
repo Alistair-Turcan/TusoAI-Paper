@@ -1,25 +1,3 @@
-"""Annotation adapter: builds the 8604-D annotation stack for every benchmark.
-
-Blocks (in order):
-  reactome  (1816)
-  go_bp     (5406)
-  hallmark  (50)
-  progeny   (14)
-  collectri (1185)
-  string    (128)
-  depmap    (5)
-Total: 8604 dims.
-
-This block stack originated as the Systema-native feature space. In v2 it is
-the *shared* feature space: all five benchmarks are built here, then the
-96-column co-essentiality block is appended (see
-`tusoperturb.feature_builder`). Nothing is sliced out of a wider matrix, so
-each benchmark gets its own cell line's DepMap block rather than a fallback.
-
-Donors are mapped to DepMap cell lines via `DEPMAP_MAP`. Combinatorial perts
-(Norman `X+Y`) combine per-gene rows by SUM for multi-hot indicator blocks and
-MEAN for dense-embedding blocks.
-"""
 from __future__ import annotations
 
 import json
@@ -32,11 +10,8 @@ import pandas as pd
 from scipy import sparse
 
 
-# --- reference-data resolution ------------------------------------------------
-# Reference data resolution: environment override first, then the copies
-# included inside the installed package under tusoperturb/data/embeddings/.
 _HERE = Path(__file__).resolve().parent
-_PKG_ROOT = _HERE  # data is package-owned, including in a normal wheel install
+_PKG_ROOT = _HERE
 
 
 def _resolve_dir(env_var: str, vendored: Path, what: str) -> Path:
@@ -62,7 +37,7 @@ BLOCK_NAMES = ("reactome", "go_bp", "hallmark", "progeny", "collectri", "string"
 
 
 def _extract_pert_genes(pert: str) -> List[str]:
-    """`X+ctrl` -> ['X']; `X+Y` -> ['X','Y']; `ctrl+X` -> ['X']; `ctrl` -> []."""
+
     parts = str(pert).split("+")
     return [p for p in parts if p != "ctrl"]
 
@@ -148,22 +123,19 @@ def _depmap_matrix(cell_line: str):
     return _CACHE[key]
 
 
-# Donor -> vendored DepMap cell line.
 DEPMAP_MAP = {
-    # Lines vendored under data/embeddings/depmap_essentiality/.
+
     "K562": "K562",
     "RPE1": "RPE1",
     "HepG2": "HepG2",
     "Jurkat": "Jurkat",
-    # Systema donors with no vendored DepMap line -> K562.
+
     "A549": "K562",
     "iPSC": "K562",
     "melanoma": "K562",
     "H1_hESC": "K562",
-    # `gpu_stage_loader` reports `donor_id` as the dataset key rather than the
-    # cell line, so the four PerturbHD-family keys resolve here too. Without
-    # them `build_features(perts, stage['donor_id'])` would take the K562
-    # fallback for HepG2, Jurkat and RPE1.
+
+
     "replogle22k562": "K562",
     "replogle22rpe1": "RPE1",
     "nadig25hepg2": "HepG2",
@@ -173,11 +145,8 @@ _DEPMAP_MAP_UPPER = {k.upper(): v for k, v in DEPMAP_MAP.items()}
 
 
 def resolve_depmap_line(donor_id: str) -> str:
-    """Donor id or dataset key -> DepMap cell line, case-insensitively.
 
-    Unknown donors fall back to K562, as in v1; the fallback now only fires for
-    cell lines that genuinely have no vendored DepMap table.
-    """
+
     return _DEPMAP_MAP_UPPER.get(str(donor_id).upper(), "K562")
 
 
@@ -186,7 +155,7 @@ def build_systema_features(
     donor_id: str,
     blocks: Tuple[str, ...] = BLOCK_NAMES,
 ) -> Tuple[np.ndarray, Dict[str, Tuple[int, int]], Dict[str, str]]:
-    """Build (n_perts, 8604) feature matrix (all 7 blocks by default)."""
+
     n = len(perts)
     parts, offsets, stats = [], {}, {}
     off = 0

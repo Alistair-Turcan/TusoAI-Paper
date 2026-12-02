@@ -1,20 +1,3 @@
-"""Feature construction and the gradient-boosting route.
-
-Builds the feature bank TusoVEP learns on. Most features are columns in the
-packaged parquets; the ones that depend on other variants are built here in
-memory at fit time:
-
-  _add_neighbor_features      scores of variants within a window of the target
-  _add_variant_pooled_features per-variant statistics across tissues, and the
-                               magnitude transforms of the AlphaGenome score
-
-_base_feature_cols decides which of them a given benchmark can use, since not
-every benchmark carries a gene ID, splicing sub-scores or a tissue column.
-_cv_folds_all_chrom partitions all chromosomes into 5 deterministic folds, so
-no variant is scored by a model that saw its chromosome. The remainder is the
-gradient-boosting machinery: parameter sets, the alpha grids, and the inner
-cross-validated choice of alpha.
-"""
 from typing import List
 import os
 import sys
@@ -30,7 +13,7 @@ import xgboost as xgb
 
 FEAT_V3 = PATHS.FEATURE_DIR
 
-# Benchmarks whose metric is aggregated across tissues
+
 TISSUE_WEIGHTED_BENCHES = {
     "sqtl_variant_causality_gene_human",
     "eqtl_variant_borzoi_sign_human",
@@ -70,10 +53,9 @@ _DEFAULT_CAP = 1.5
 BAG_SEEDS = [0, 1, 2]
 MIN_TRAIN_LABELED_GBM = 500
 MIN_TRAIN_LABELED_ISO = 30
-WINDOW_BP = 400  # default neighbourhood half-window, overridden per benchmark below
+WINDOW_BP = 400
 
-# per-benchmark neighbourhood window override
-# wider for MFASS splicing, narrower for dsQTL
+
 WINDOW_BP_BY_BENCH = {
     "mfass_splicing": 800,
     "clinvar_missense": 200,
@@ -105,7 +87,7 @@ def _xgb_params(seed: int) -> dict:
         n_jobs=-1,
     )
 
-# ExtraTrees routing by dataset.
+
 _ET_BENCHES = {
     "eqtl_variant_borzoi_coefficient_human",
     "mfass_splicing",
@@ -114,10 +96,8 @@ _ET_BENCHES = {
 }
 
 def _et_params(seed: int, bench_name: str = None) -> dict:
-    """Per-benchmark ExtraTrees parameters.
-    - bqtl_spi1: wide (n_est=500, min_leaf=50)
-    - all others: defaults (n_est=300, min_leaf=20)
-    """
+
+
     if bench_name == "bqtl_spi1_variant_causality_human":
         return dict(
             n_estimators=500, min_samples_leaf=50,
@@ -129,8 +109,6 @@ def _et_params(seed: int, bench_name: str = None) -> dict:
     )
 
 
-
-# --- Feature engineering ---
 def _add_variant_pooled_features(df: pd.DataFrame) -> pd.DataFrame:
     df = df.copy()
     var_key = (df["chrom"].astype(str) + ":" + df["pos"].astype(str) + ":" +
@@ -227,20 +205,15 @@ def _base_feature_cols(name, tissue_weighted, cols_present):
     return cols
 
 
-# --- Fold utilities across ALL chromosomes ---
 def _cv_folds_all_chrom(parq: pd.DataFrame, k: int, seed: int) -> List[List[str]]:
-    """Partition chromosomes present in `parq` into k roughly-equal-count folds.
 
-    Uses variant count per chromosome to greedy-balance the folds — otherwise
-    tiny chromosomes drift into the same fold and inflate fold-metric variance
-    on small benchmarks.
-    """
+
     chroms = parq["chrom"].astype(str).unique().tolist()
     counts = parq["chrom"].astype(str).value_counts().to_dict()
     rng = np.random.default_rng(seed)
     perm = rng.permutation(len(chroms))
     chroms = [chroms[i] for i in perm]
-    # Greedy-balance by variant count: largest first, assign to smallest-load fold.
+
     chroms_sorted = sorted(chroms, key=lambda c: -counts[c])
     folds: List[List[str]] = [[] for _ in range(k)]
     loads = [0] * k
@@ -248,14 +221,14 @@ def _cv_folds_all_chrom(parq: pd.DataFrame, k: int, seed: int) -> List[List[str]
         i = int(np.argmin(loads))
         folds[i].append(c)
         loads[i] += counts[c]
-    # Preserve rng-based label but return sorted for reproducibility
+
     folds = [sorted(f) for f in folds]
     return folds
 
 
 def _pick_best_alpha(b, parq_ext, base_cols, train_chroms, seed):
-    """Inner CV within train_chroms. Returns best alpha* per benchmark's grid.
-    Routes _ET_BENCHES through ExtraTrees with per-benchmark parameters."""
+
+
     from sklearn.ensemble import ExtraTreesRegressor as _ETR
     _use_et = b.name in _ET_BENCHES
     chrom_arr = parq_ext["chrom"].astype(str).values
@@ -265,7 +238,7 @@ def _pick_best_alpha(b, parq_ext, base_cols, train_chroms, seed):
     residual = target - pred_ag.astype(np.float32)
     X = parq_ext[base_cols].astype(np.float32).fillna(-1e9).reset_index(drop=True)
 
-    # k_inner folds by chromosome within train_chroms
+
     rng = np.random.RandomState(seed)
     tc = sorted(train_chroms)
     perm = rng.permutation(len(tc))

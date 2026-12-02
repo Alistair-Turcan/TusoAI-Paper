@@ -1,4 +1,3 @@
-"""TusoSWING supervised trainer for prepared numeric interaction embeddings."""
 import numpy as np
 
 
@@ -17,14 +16,14 @@ def train_xgboost_model_tusoai(train_X: "np.ndarray", train_y: "np.ndarray", par
     from sklearn.decomposition import TruncatedSVD
 
     try:
-        from scipy import sparse as sp_sparse  # type: ignore
-    except Exception:  # pragma: no cover
-        sp_sparse = None  # type: ignore
+        from scipy import sparse as sp_sparse
+    except Exception:
+        sp_sparse = None
 
     try:
-        from xgboost import XGBClassifier  # type: ignore
-    except Exception:  # pragma: no cover
-        XGBClassifier = None  # type: ignore
+        from xgboost import XGBClassifier
+    except Exception:
+        XGBClassifier = None
 
     if train_X is None or train_y is None:
         raise ValueError("train_X and train_y must be provided")
@@ -442,5 +441,5 @@ def train_xgboost_model_tusoai(train_X: "np.ndarray", train_y: "np.ndarray", par
                 calibrator.fit(train_X_arr, train_y_enc, estimator__sample_weight=tempered_sample_weight)
             wrapper_final = _build_wrapper(calibrator, classes_sorted)
 
-    wrapper_final._temper_meta = temper_meta  # attach for inspection
+    wrapper_final._temper_meta = temper_meta
     return wrapper_final

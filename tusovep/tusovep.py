@@ -1,4 +1,3 @@
-"""Fit and score chromosome-grouped TusoVEP models."""
 import os
 import sys
 import json
@@ -26,7 +25,7 @@ FEAT_V3 = PATHS.FEATURE_DIR
 _TMP = os.path.join(PATHS.OUT_ROOT, "_tmp")
 os.makedirs(_TMP, exist_ok=True)
 
-# Pearson-route grids
+
 RIDGE_ALPHA_GRID = [0.01, 0.1, 1.0, 10.0]
 BLEND_GRID = np.array([0.0, 0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.15, 0.2,
                        0.3, 0.5, 0.7, 1.0, 1.25, 1.5, 1.75, 2.0], dtype=np.float32)
@@ -44,7 +43,7 @@ RIDGE_FEATS = ["prediction", "phyloP_100w", "phastCons_100w",
 
 
 def _inner_chunks(train_chroms, k, seed):
-    """Inner-fold construction used for alpha selection."""
+
     rng = np.random.RandomState(seed)
     tc = sorted(train_chroms)
     perm = rng.permutation(len(tc))
@@ -54,10 +53,9 @@ def _inner_chunks(train_chroms, k, seed):
     return [c for c in chunks if c]
 
 
-# ---------------------------------------------------------------- GBM route
 def _gbm_route_one_seed(b, parq_all, folds, seed):
-    """Residual gradient-boosting route. Alpha is selected by inner
-    cross-validation within the outer fold's training chromosomes."""
+
+
     pred_ag_all = parq_all["prediction"].values.astype(np.float64)
     oof_pred = pred_ag_all.astype(np.float32).copy()
     chrom_arr = parq_all["chrom"].astype(str).values
@@ -93,13 +91,12 @@ def _gbm_route_one_seed(b, parq_all, folds, seed):
         resid_val = model.predict(X.loc[val_mask].values).astype(np.float32)
         oof_pred[val_mask] = (parq_ext["prediction"].values[val_mask].astype(np.float32)
                               + alpha_star * resid_val).astype(np.float32)
-    # the prediction is returned as it comes out of the model
+
     return oof_pred, per_fold_alpha
 
 
-# ---------------------------------------------------------- Pearson route
 def _build_pearson_X(b, parq_all):
-    """The 20-column matrix the Pearson route builds."""
+
     base_w = FEAT.WINDOW_BP_BY_BENCH.get(b.name, FEAT.WINDOW_BP)
     pn = FEAT._add_neighbor_features(parq_all, window=base_w)
     for w, suf in ((500, "neigh500"), (1000, "neigh1000")):
@@ -150,7 +147,7 @@ def _pearson_nested_one_seed(b, parq_all, folds, seed, log):
         smask = got & labeled
         if smask.sum() < 3:
             continue
-        # Pearson metrics read only target and prediction.
+
         sdf = parq_all.loc[smask, ["target", "prediction"]].copy()
         sidx = np.where(smask)[0]
 
@@ -217,7 +214,7 @@ def _pearson_nested_one_seed(b, parq_all, folds, seed, log):
                         best_m = m
                         recipe = {"kind": "pair", "a": cands[i][0], "b": cands[j][0], "w": w}
 
-        # refit the selected recipe on all outer-training rows, apply to held-out fold
+
         need = {recipe["a"]} | ({recipe["b"]} if recipe["b"] else set())
         full = {"ag": pred_ag}
         if "iso" in need:
@@ -249,7 +246,7 @@ def _pearson_nested_one_seed(b, parq_all, folds, seed, log):
                 v = (pred_ag + best_lgb[2] * (raw - pred_ag)).astype(np.float32)
             full["lgb"] = v
 
-        out_v = full[recipe["a"]] if recipe["kind"] == "single" else \
+        out_v = full[recipe["a"]] if recipe["kind"] == "single" else\
             (recipe["w"] * full[recipe["a"]] + (1 - recipe["w"]) * full[recipe["b"]])
         oof_pred[val_mask] = np.asarray(out_v, dtype=np.float32)[val_mask]
 
@@ -262,7 +259,6 @@ def _pearson_nested_one_seed(b, parq_all, folds, seed, log):
     return oof_pred
 
 
-# ---------------------------------------------------------------- driver
 def _score(b, parq_all, vec):
     df = parq_all.copy()
     df["prediction"] = np.asarray(vec, dtype=np.float32)

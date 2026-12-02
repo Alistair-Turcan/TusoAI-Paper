@@ -43,7 +43,6 @@ def _robust_scale_1d(x):
     return (x - med) / mad
 
 
-
 def _compute_type_stats(sc_log, sc_ct, cell_types):
     n_genes = sc_log.shape[0]
     n_types = len(cell_types)

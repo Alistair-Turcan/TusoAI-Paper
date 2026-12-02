@@ -1,4 +1,3 @@
-"""Leave-one-chromosome-out fitting and scoring."""
 from typing import List
 
 import numpy as np
@@ -36,7 +35,7 @@ def pgBoost_wrapper(
 
 
 def percent_rank(series: pd.Series) -> pd.Series:
-    """Replicates dplyr::percent_rank (0–1 inclusive; ties use min rank)."""
+
     n = len(series)
     if n <= 1:
         return pd.Series([0.0] * n, index=series.index)

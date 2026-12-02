@@ -1,8 +1,3 @@
-"""Locked shared fusion rule.
-
-Inputs are the existing packaged predictor features, not raw sequences.
-Upstream predictor banks/normalizations still differ between applications.
-"""
 import numpy as np
 
 SHRINKAGE = 50.
@@ -47,14 +42,8 @@ def _weights(X, reference=None):
 
 
 def score(features, groups, mutation_counts):
-    """Score one unlabeled reference collection with one universal rule.
 
-    features: float matrix (variants × available predictor tracks).
-    groups: natural gene/protein/assay partition, not a task selector.
-    mutation_counts: number of amino-acid changes for each variant.
-    Weights adapt to this supplied collection; this is not batch-invariant
-    fixed-model inference. No named feature receives a hand-set coefficient.
-    """
+
     X = np.array(features, dtype=np.float64, copy=True)
     if X.ndim != 2 or X.shape[0] == 0 or X.shape[1] == 0:
         raise ValueError("Expected a nonempty 2D feature matrix")

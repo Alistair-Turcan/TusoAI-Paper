@@ -66,35 +66,31 @@ def _zscore_rows_cols(X: np.ndarray, eps: float = 1e-8):
     return (X - mu) / (sd + eps)
 
 def _tfidf_sparse_inplace_bin_counts(binned_counts: sps.spmatrix, eps: float = 1e-8):
-    """
-    binned_counts: sparse counts (n_cells x n_bins)
-    returns TF-IDF transformed sparse matrix (still CSR).
-    """
-    X = sps.csr_matrix(binned_counts, dtype=np.float64)  # ensure CSR for .indices/.indptr
+
+
+    X = sps.csr_matrix(binned_counts, dtype=np.float64)
 
     n_cells, n_bins = X.shape
     if n_cells == 0 or n_bins == 0 or X.nnz == 0:
         return X
 
-    row_sum = np.asarray(X.sum(axis=1)).reshape(-1) + eps  # (n_cells,)
+    row_sum = np.asarray(X.sum(axis=1)).reshape(-1) + eps
     inv = 1.0 / row_sum
-    X = X.multiply(inv[:, None]).tocsr()  # keep CSR after multiply
+    X = X.multiply(inv[:, None]).tocsr()
 
     nz = (X.data > 0).astype(np.int8, copy=False)
-    # Now X is CSR, so indices/indptr exist
+
     sign_act = sps.csr_matrix((nz, X.indices, X.indptr), shape=X.shape)
-    df = np.asarray(sign_act.sum(axis=0)).reshape(-1).astype(np.float64)  # (n_bins,)
-    idf = np.log1p(n_cells / (df + eps)).astype(np.float64)  # (n_bins,)
+    df = np.asarray(sign_act.sum(axis=0)).reshape(-1).astype(np.float64)
+    idf = np.log1p(n_cells / (df + eps)).astype(np.float64)
 
     X = X.multiply(idf[None, :]).tocsr()
     X.data = np.log1p(X.data.astype(np.float64, copy=False))
     return X.tocsr()
 
 def _atac_bin_tfidf_sparse(atac_csr: sps.spmatrix, seed: int = 0, n_bins: int = 256, eps: float = 1e-8):
-    """
-    Deterministically bin-hashes peak columns into n_bins and computes sparse TF-IDF
-    without densifying toarray().
-    """
+
+
     atac_csr = sps.csr_matrix(atac_csr)
     n_cells, n_peaks = atac_csr.shape
     if n_peaks == 0 or n_bins <= 1:
@@ -121,7 +117,7 @@ def _atac_bin_tfidf_sparse(atac_csr: sps.spmatrix, seed: int = 0, n_bins: int = 
 
 def _harmony(joint: np.ndarray, batch: np.ndarray, seed: int = 0) -> np.ndarray:
     try:
-        import harmonypy as hm  # type: ignore
+        import harmonypy as hm
         batch = np.asarray(batch)
         meta_data = {"batch": batch}
         Z = joint.T
@@ -173,10 +169,8 @@ def _ridge_fit(A: np.ndarray, B: np.ndarray, reg: float) -> np.ndarray:
     return np.linalg.solve(AtA + reg * np.eye(p, dtype=AtA.dtype), AtB)
 
 def _batch_balanced_diffusion(emb: np.ndarray, batch: np.ndarray, k: int = 20, max_chunk: int = 512):
-    """
-    One-step diffusion with batch-balanced neighbor selection.
-    Uses cosine similarity in the current embedding space.
-    """
+
+
     X = np.ascontiguousarray(emb, dtype=np.float64)
     X = _l2_normalize_rows(X)
 
@@ -189,39 +183,38 @@ def _batch_balanced_diffusion(emb: np.ndarray, batch: np.ndarray, k: int = 20, m
     n = X.shape[0]
     k = int(max(5, min(int(k), n - 1))) if n > 1 else 2
 
-    # quota per batch: allow up to roughly ceil(k / n_batches) from each batch,
-    # but still permit more from a large batch if others are too small.
+
     per = int(np.ceil(k / n_batches))
     max_take_total = int(k)
 
     out = np.zeros_like(X)
-    # Deterministic chunking
+
     for start in range(0, n, max_chunk):
         end = min(n, start + max_chunk)
-        Xi = X[start:end]  # (m, d)
-        # cosine sim = Xi @ X.T
-        S = Xi @ X.T  # (m, n)
+        Xi = X[start:end]
 
-        # exclude self
+        S = Xi @ X.T
+
+
         if end - start == n:
             np.fill_diagonal(S, -np.inf)
         else:
-            # self indices only for diagonal elements that exist
+
             for ii in range(start, end):
                 S[ii - start, ii] = -np.inf
 
-        # take more candidates then enforce batch quotas
+
         kk = min(max_take_total * 3, n - 1)
-        # partial top-k for speed; deterministic for same S
+
         if kk < 1:
             kk = k
-        cand_idx = np.argpartition(S, -kk, axis=1)[:, -kk:]  # (m, kk)
-        cand_sim = np.take_along_axis(S, cand_idx, axis=1)  # (m, kk)
+        cand_idx = np.argpartition(S, -kk, axis=1)[:, -kk:]
+        cand_sim = np.take_along_axis(S, cand_idx, axis=1)
 
         m = end - start
         chosen = np.empty((m, k), dtype=np.int64)
         for i in range(m):
-            # Sort candidates by similarity descending
+
             order = np.argsort(cand_sim[i])[::-1]
             idxs = cand_idx[i, order]
             sims = cand_sim[i, order]
@@ -230,10 +223,10 @@ def _batch_balanced_diffusion(emb: np.ndarray, batch: np.ndarray, k: int = 20, m
             per_batch_used = {lab: 0 for lab in labs.tolist()}
             selected = []
 
-            # Softly ensure cross-batch coverage by taking best from each batch up to quota.
+
             for idx, sim in zip(idxs, sims):
                 lb = batch[idx]
-                # always skip very low similarity if all are low
+
                 if not np.isfinite(sim):
                     continue
                 if per_batch_used[lb] >= per:
@@ -244,37 +237,34 @@ def _batch_balanced_diffusion(emb: np.ndarray, batch: np.ndarray, k: int = 20, m
                 if taken >= max_take_total:
                     break
 
-            # If quotas too restrictive (rare), fill remaining with top candidates regardless of batch.
+
             if len(selected) < k:
                 for idx in idxs:
                     if len(selected) >= k:
                         break
-                    # avoid duplicates
+
                     if idx in set(selected):
                         continue
                     selected.append(idx)
 
             if len(selected) < k:
-                # final safety: pad with self neighbors (first chosen) deterministically
+
                 while len(selected) < k:
                     selected.append(selected[0])
 
             chosen[i, :] = np.array(selected[:k], dtype=np.int64)
 
-        # diffusion: weighted average by similarity (ReLU)
-        # Compute weights
-        # weights from dot-product similarity using normalized X
-        # We can recompute similarity to avoid storing S for selected indices.
+
         Xi_sel = X[chosen.reshape(-1)].reshape(m, k, X.shape[1])
-        # similarity between Xi (normalized) and neighbor vectors
+
         sims_sel = np.einsum('md,mkd->mk', X[start:end], Xi_sel)
         sims_sel = np.maximum(sims_sel, 0.0)
         denom = sims_sel.sum(axis=1, keepdims=True) + 1e-12
-        sims_sel = sims_sel / denom  # (m, k)
+        sims_sel = sims_sel / denom
 
         out[start:end] = np.einsum('mk,mkd->md', sims_sel, Xi_sel)
 
-    # combine with original (residual) to preserve structure
+
     out = 0.7 * emb + 0.3 * out
     return out
 
@@ -332,7 +322,7 @@ def integrate(rna: sps.spmatrix, atac: sps.spmatrix, batch: np.ndarray, seed: in
     emb = np.ascontiguousarray(emb, dtype=np.float64)
     emb = np.nan_to_num(emb, nan=0.0, posinf=0.0, neginf=0.0)
 
-    # Neighborhood batch balancing diffusion step (aim: reduce dataset-dominated kNN neighborhoods)
+
     emb = _batch_balanced_diffusion(emb, batch=batch, k=20, max_chunk=512)
     emb = _zscore_rows_cols(emb)
     if int(np.unique(batch).size) >= 2:
@@ -349,11 +339,11 @@ def integrate(rna: sps.spmatrix, atac: sps.spmatrix, batch: np.ndarray, seed: in
 
     emb = np.nan_to_num(emb, nan=0.0, posinf=0.0, neginf=0.0)
 
-    # Keep stable output dimensionality
+
     if emb.shape[1] > 30:
         emb = emb[:, :30]
 
-    # Safety: ensure non-degenerate variance per column
+
     col_sd = emb.std(axis=0)
     if np.any(col_sd < 1e-12):
         emb = emb + (rng.randn(*emb.shape).astype(np.float64) * 1e-6)

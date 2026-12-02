@@ -1,2 +1,2 @@
-numpy
-scikit-learn
+numpy==2.1.0
+scikit-learn==1.7.1

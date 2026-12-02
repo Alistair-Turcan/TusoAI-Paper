@@ -1,4 +1,3 @@
-"""Dataset registry and scoring metrics."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -9,9 +8,7 @@ import pandas as pd
 from scipy.stats import pearsonr, spearmanr
 from sklearn.metrics import average_precision_score, roc_auc_score
 
-# ------------------------------------------------------------------------
-# Metrics
-# ------------------------------------------------------------------------
+
 def _calculate_tissue_weighted_metric(
     predictions_df: pd.DataFrame,
     metric_fn: Callable[[np.ndarray, np.ndarray], float],
@@ -97,14 +94,11 @@ def _tissue_spearman(df):
     return _calculate_tissue_weighted_metric(df, _spearman)
 
 
-# ------------------------------------------------------------------------
-# BENCHMARKS registry
-# ------------------------------------------------------------------------
 @dataclass(frozen=True)
 class Benchmark:
     name: str
     metric_fn: Callable[[pd.DataFrame], float]
-    metric_family: str  # 'auprc' | 'auroc' | 'pearson' | 'spearman' | 'permutation_auprc'
+    metric_family: str
 
 
 BENCHMARKS: List[Benchmark] = [

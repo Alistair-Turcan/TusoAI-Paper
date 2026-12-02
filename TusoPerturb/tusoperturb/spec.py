@@ -1,4 +1,3 @@
-"""Resolve model specifications into prediction heads and install their hooks."""
 from __future__ import annotations
 
 import copy
@@ -15,19 +14,14 @@ import numpy as np
 __all__ = ["boot", "load_spec", "Model", "restore", "installed",
            "resolved_heads", "head_diff", "published_heads"]
 
-# Filled by boot(): everything install() overwrites, plus the module objects.
+
 _BASE: Dict[str, Any] = {}
 _STATE: Dict[str, Any] = {"installed": None}
 
 
-# --------------------------------------------------------------------- boot
 def boot() -> Dict[str, Any]:
-    """Import the vendored package and snapshot every object `install()` patches.
 
-    Idempotent. Also registers `tusoperturb_v3.tv3core_shim` under the top-level
-    name `tv3core` so the byte-identical `postcal.py` can find the published
-    head and the live slot registry (see that module's docstring).
-    """
+
     if _BASE:
         return _BASE
     import tusoperturb
@@ -47,7 +41,7 @@ def boot() -> Dict[str, Any]:
 
 
 def load_spec(path: str | Path) -> dict:
-    """Read a spec from JSON and check the parts that must be present."""
+
     spec = json.loads(Path(path).read_text())
     if not isinstance(spec, dict):
         raise ValueError(f"{path}: spec must be a JSON object")
@@ -58,13 +52,12 @@ def load_spec(path: str | Path) -> dict:
 
 
 def published_heads() -> Dict[str, Any]:
-    """The five published slot configurations, before any spec is applied."""
+
     return dict(boot()["head_configs"])
 
 
-# -------------------------------------------------------------------- model
 class Model:
-    """One resolved spec: a module stack plus five slot configurations."""
+
 
     def __init__(self, spec: dict):
         boot()
@@ -85,7 +78,7 @@ class Model:
                     "implement the gain-span bookkeeping it requires")
 
         self.params: dict = spec.get("params", {}) or {}
-        # THE NESTING RULE: flat iff exactly one module.
+
         self.mparams = {n: (self.params.get(n, {}) if len(self.modules) > 1
                             else self.params)
                         for n in self.module_names}
@@ -104,9 +97,9 @@ class Model:
             raise ValueError(f"{self.id}: axis must be 'embedding' or 'model', "
                              f"got {self.axis!r}")
 
-    # ---- head resolution -------------------------------------------------
+
     def head(self, slot: str):
-        """The `HeadConfig` for one slot after module and spec overrides."""
+
         H = _BASE["H"]
         base = _BASE["head_configs"][slot]
         which = "hit" if slot == H.HIT_SLOT else "shared"
@@ -126,11 +119,11 @@ class Model:
             k: (tuple(v) if isinstance(v, list) else v) for k, v in over.items()})
 
     def heads(self) -> Dict[str, Any]:
-        """Resolved `HeadConfig` for all five slots."""
+
         return {s: self.head(s) for s in _BASE["head_configs"]}
 
     def head_diff(self) -> Dict[str, Dict[str, Any]]:
-        """Per slot, the fields that differ from the published configuration."""
+
         out: Dict[str, Dict[str, Any]] = {}
         for slot, pub in _BASE["head_configs"].items():
             new = self.head(slot)
@@ -141,9 +134,9 @@ class Model:
                 out[slot] = d
         return out
 
-    # ---- installation ----------------------------------------------------
+
     def install(self) -> "Model":
-        """Patch the vendored package in place. `restore()` undoes it."""
+
         B = boot()
         fb, api, P, H = B["fb"], B["api"], B["P"], B["H"]
         base_bf = B["build_features"]
@@ -177,8 +170,7 @@ class Model:
             api.head_predict = head_predict
             sys.modules["tusoperturb"].head_predict = head_predict
 
-        # Slot registry first, module setup second: `postcal.setup` and
-        # `postcal._active` both read the live registry.
+
         for slot in list(H.HEAD_CONFIGS):
             H.HEAD_CONFIGS[slot] = self.head(slot)
         for name, mod in zip(self.module_names, self.modules):
@@ -188,20 +180,11 @@ class Model:
         _STATE["installed"] = self
         return self
 
-    # ---- running ---------------------------------------------------------
+
     def predict(self, E_full, train_idx, Y_train, slot: str,
                 test_idx: Optional[Sequence[int]] = None):
-        """Fit on `train_idx` and predict, through the installed stack.
 
-        Args:
-          E_full:    (n_perts, 8700) float32 feature matrix, all rows.
-          train_idx: indices into `E_full` of the training perturbations.
-          Y_train:   (len(train_idx), n_genes) targets, in `train_idx` order.
-          slot:      'cellsim' | 'scperturb' | 'perturbhd_reg' | 'systema' |
-                     'perturbhd_hit'. Selects the head configuration and, for
-                     `postcal`, whether calibration is active.
-          test_idx:  rows to predict; `None` means every row of `E_full`.
-        """
+
         if _STATE["installed"] is not self:
             raise RuntimeError(f"{self.id}: call install() before predict()")
         H = _BASE["H"]
@@ -213,7 +196,7 @@ class Model:
         return hp(E_full, train_idx, Y_train, cfg, test_idx)
 
     def summary(self) -> dict:
-        """Everything a reader needs to check the spec was understood."""
+
         return {
             "id": self.id,
             "axis": self.axis,
@@ -227,12 +210,12 @@ class Model:
 
 
 def _j(v):
-    """JSON-safe rendering of a HeadConfig field value."""
+
     return list(v) if isinstance(v, tuple) else v
 
 
 def restore() -> None:
-    """Undo `Model.install()`; the package returns to its published state."""
+
     if not _BASE:
         return
     fb, api, P, H = _BASE["fb"], _BASE["api"], _BASE["P"], _BASE["H"]
@@ -248,7 +231,7 @@ def restore() -> None:
 
 @contextmanager
 def installed(spec: dict):
-    """`with installed(spec) as m:` -- install, yield the Model, always restore."""
+
     m = Model(spec).install()
     try:
         yield m
@@ -257,10 +240,10 @@ def installed(spec: dict):
 
 
 def resolved_heads(spec: dict) -> Dict[str, Any]:
-    """Resolved `HeadConfig` for all five slots, without installing anything."""
+
     return Model(spec).heads()
 
 
 def head_diff(spec: dict) -> Dict[str, Dict[str, Any]]:
-    """Per slot, the fields a spec changes relative to the published package."""
+
     return Model(spec).head_diff()

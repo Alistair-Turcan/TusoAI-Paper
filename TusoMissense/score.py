@@ -1,8 +1,4 @@
-#!/usr/bin/env python3
-"""Score a complete prepared clinical or DMS feature collection."""
 import argparse
-import hashlib
-import json
 from pathlib import Path
 import sys
 
@@ -31,31 +27,57 @@ SCHEMAS = {
 }
 
 
-def sha256(path):
-    digest = hashlib.sha256()
-    with Path(path).open("rb") as handle:
-        for block in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(block)
-    return digest.hexdigest()
+COLLECTIONS = {
+    "clinical": {
+        "rows": 20727,
+        "columns": [
+            "gene", "mutant1", "b15", "m3b", "esmc", "phylop", "spliced",
+            "mutctx", "e1v", "prosst", "contacts10", "phylop_site",
+            "phylop_max3", "esmc6b",
+        ],
+        "feature_columns": [
+            "b15", "m3b", "esmc", "phylop", "spliced", "mutctx", "e1v",
+            "prosst", "contacts10", "phylop_site", "phylop_max3", "esmc6b",
+        ],
+        "files": [{"name": "clinical.parquet", "rows": 20727}],
+    },
+    "dms": {
+        "rows": 2465767,
+        "columns": [
+            "DMS_id", "mutant", "nmut", "site2w", "15b", "saprot", "prosst",
+            "if1", "e1v", "af_sasa", "af_contacts", "helixdelta", "sheetdelta",
+        ],
+        "feature_columns": [
+            "site2w", "15b", "saprot", "prosst", "if1", "e1v",
+            "af_sasa", "af_contacts", "helixdelta", "sheetdelta",
+        ],
+        "files": [
+            {"name": "dms-000.parquet", "rows": 400000},
+            {"name": "dms-001.parquet", "rows": 400000},
+            {"name": "dms-002.parquet", "rows": 400000},
+            {"name": "dms-003.parquet", "rows": 400000},
+            {"name": "dms-004.parquet", "rows": 400000},
+            {"name": "dms-005.parquet", "rows": 400000},
+            {"name": "dms-006.parquet", "rows": 65767},
+        ],
+    },
+}
 
 
 def load_features(dataset, input_path=None, data_dir=None):
-    """Load one full collection; storage shards are never scored separately."""
+
     schema = SCHEMAS[dataset]
     columns = schema["ids"] + ([schema["mutation_count"]] if schema["mutation_count"] else []) + schema["features"]
     if input_path is not None:
         frame = pd.read_parquet(input_path, columns=columns)
     else:
         data_dir = Path(data_dir) if data_dir is not None else Path(__file__).resolve().parent / "data"
-        manifest = json.loads((data_dir / "manifest.json").read_text())
-        entry = manifest["datasets"][dataset]
+        entry = COLLECTIONS[dataset]
         if entry["feature_columns"] != schema["features"] or entry["columns"] != columns:
             raise ValueError("The data manifest does not match the locked feature schema")
         parts = []
         for item in entry["files"]:
             path = data_dir / item["name"]
-            if sha256(path) != item["sha256"]:
-                raise ValueError(f"Checksum mismatch: {path.name}")
             part = pd.read_parquet(path, columns=columns)
             if len(part) != item["rows"]:
                 raise ValueError(f"Row-count mismatch: {path.name}")

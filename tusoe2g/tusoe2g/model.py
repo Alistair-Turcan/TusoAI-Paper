@@ -1,5 +1,3 @@
-"""Calibrated ensemble for SNP–gene link prediction."""
-
 import numpy as np
 import xgboost as xgb
 
@@ -130,11 +128,11 @@ def _infer_chrom_group_column(X: np.ndarray):
         if k < 2 or k > 60:
             continue
 
-        # Prefer "chromosome-like": many discrete values but not too huge-magnitude.
+
         med_abs = float(np.median(np.abs(uniq)))
         if not np.isfinite(med_abs):
             continue
-        if med_abs > 200:  # helps avoid selecting other numeric-but-discrete columns
+        if med_abs > 200:
             continue
 
         score = frac_int / (np.log1p(k) + 1e-6)
@@ -216,7 +214,7 @@ def _infer_distance_col(X: np.ndarray, y_bin: np.ndarray, exclude_cols: set, max
         col_mean = float(np.mean(col))
         col_center = col - col_mean
         col_norm = float(np.sqrt(np.sum(col_center * col_center)) + 1e-12)
-        corr = float(np.sum(col_center * y_center) / (col_norm * y_norm))  # Pearson
+        corr = float(np.sum(col_center * y_center) / (col_norm * y_norm))
 
         score = abs(corr)
         if corr < 0:
@@ -276,10 +274,8 @@ def _logreg_best_subset_ensemble_predict(
     seed: int,
     exclude_cols: set,
 ):
-    """
-    Trains multiple regularized logistic regressions on diverse best-subset feature selections.
-    Returns (p_train_avg, p_pred_avg). If training fails, returns (None, None).
-    """
+
+
     try:
         from sklearn.linear_model import LogisticRegression
     except Exception:
@@ -297,12 +293,12 @@ def _logreg_best_subset_ensemble_predict(
     y_center = y - y_mean
     y_std = float(np.sqrt(np.sum(y_center * y_center) / max(n - 1, 1) + 1e-12))
 
-    # Feature preselection: use highest variance columns to keep correlation computation cheap.
+
     Xtr_safe = np.nan_to_num(Xtr, nan=0.0, posinf=0.0, neginf=0.0)
     var = np.var(Xtr_safe, axis=0)
     order = np.argsort(var)[::-1]
 
-    # Limit to top-variance columns, excluding chrom/dist-like columns.
+
     max_var_candidates = min(m, 320)
     cand = []
     for j in order[:max_var_candidates]:
@@ -316,7 +312,7 @@ def _logreg_best_subset_ensemble_predict(
     if not cand:
         return None, None
 
-    # Rank candidates by absolute correlation with the label.
+
     corr_scores = []
     for j in cand:
         x = Xtr_safe[:, j]
@@ -331,10 +327,10 @@ def _logreg_best_subset_ensemble_predict(
     if not corr_scores:
         return None, None
 
-    # Build diverse subsets around the best features.
+
     rng = np.random.RandomState(int(seed))
     n_subsets = 4
-    # Subset sizes: keep modest to avoid overfitting / runtime.
+
     k_max = min(70, len(corr_scores))
     k_base = max(12, int(0.45 * k_max))
     top_pool = min(3 * k_base, len(corr_scores))
@@ -346,7 +342,7 @@ def _logreg_best_subset_ensemble_predict(
     probs_pr = []
 
     for s in range(n_subsets):
-        # Slight random perturbation: replace a fraction of base set with random draws from the top pool.
+
         k = min(k_max, k_base + (s - (n_subsets // 2)) * 4)
         k = max(10, k)
 
@@ -366,7 +362,7 @@ def _logreg_best_subset_ensemble_predict(
         Xtr_sub = Xtr_safe[:, feat_idx]
         Xpr_sub = np.nan_to_num(Xpr, nan=0.0, posinf=0.0, neginf=0.0)[:, feat_idx]
 
-        # Standardize per subset (fit only on training).
+
         mu = np.mean(Xtr_sub, axis=0)
         sd = np.std(Xtr_sub, axis=0)
         sd = np.where(sd <= 1e-8, 1.0, sd)
@@ -374,7 +370,7 @@ def _logreg_best_subset_ensemble_predict(
         Xtr_std = (Xtr_sub - mu) / sd
         Xpr_std = (Xpr_sub - mu) / sd
 
-        # Regularized logistic regression (stable, fast for small subset sizes).
+
         clf = LogisticRegression(
             solver="liblinear",
             penalty="l2",
@@ -474,8 +470,7 @@ def pgBoost_method(X_train: np.ndarray, y_train: np.ndarray, X_pred: np.ndarray,
         "tree_method": "hist",
     }
 
-    # Logistic subset ensemble (variance reduction / complementary linear decision boundary).
-    # Exclude the inferred chromosome-group and inferred distance-like column from the linear candidates.
+
     exclude_for_logreg = set()
     if chrom_col is not None:
         exclude_for_logreg.add(int(chrom_col))
@@ -539,11 +534,11 @@ def pgBoost_method(X_train: np.ndarray, y_train: np.ndarray, X_pred: np.ndarray,
 
     median_test_xgb = _median3(p_test_models[0], p_test_models[1], p_test_models[2])
 
-    # If no chromosome/group column: return blended predictor directly.
+
     if not need_calibration:
         if logreg_available:
             p_test_lr = _clip_proba(p_test_logreg.astype(_np.float32, copy=False), eps=1e-6)
-            # Blend in logit space to preserve calibrated odds interactions.
+
             w_xgb = 0.7
             w_lr = 0.3
             logit_mix = w_xgb * _safe_logit(median_test_xgb, eps=1e-6) + w_lr * _safe_logit(p_test_lr, eps=1e-6)
@@ -554,7 +549,7 @@ def pgBoost_method(X_train: np.ndarray, y_train: np.ndarray, X_pred: np.ndarray,
             median_test = _clip_proba(median_test_xgb, eps=1e-6)
             return median_test.astype(_np.float32)
 
-    # Calibration path
+
     group_col = int(chrom_col)
     X_train_col = _np.asarray(X_train_c[:, group_col])
     X_pred_col = _np.asarray(X_pred_c[:, group_col])
@@ -564,7 +559,7 @@ def pgBoost_method(X_train: np.ndarray, y_train: np.ndarray, X_pred: np.ndarray,
 
     median_train_xgb = _median3(p_train_models[0], p_train_models[1], p_train_models[2])
 
-    # Blend XGBoost median and logistic subset ensemble (if available) BEFORE Platt scaling.
+
     if logreg_available:
         p_train_lr = _clip_proba(p_train_logreg.astype(_np.float64, copy=False), eps=1e-6)
         p_test_lr = _clip_proba(p_test_logreg.astype(_np.float64, copy=False), eps=1e-6)
@@ -578,7 +573,7 @@ def pgBoost_method(X_train: np.ndarray, y_train: np.ndarray, X_pred: np.ndarray,
 
     a_global, b_global = _platt_scale_fit(logit_train, y_bin.astype(_np.float64), max_iter=25, tol=1e-6)
 
-    # Fit for groups that appear in predictions to reduce runtime.
+
     cal_params = {}
     unique_pred_groups = _np.unique(pred_groups)
 

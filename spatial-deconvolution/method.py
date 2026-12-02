@@ -1,5 +1,3 @@
-"""Multinomial-Dirichlet deconvolution of spatial spots (v7)."""
-
 import numpy as np
 import pandas as pd
 
@@ -10,9 +8,8 @@ def deconvolve_spots(
     sc_celltype_var: pd.DataFrame,
     celltypes: list,
 ) -> pd.DataFrame:
-    """
-    Multinomial-Dirichlet EM deconvolution.
-    """
+
+
     EPS = 1e-9
 
     spot_index = spot_counts.index
@@ -104,7 +101,7 @@ def deconvolve_spots(
     gene_marker_mass = (X_raw / (X_raw.sum(axis=1, keepdims=True) + EPS))
     gene_marker_mass = np.nan_to_num(gene_marker_mass, nan=0.0, posinf=0.0, neginf=0.0)
     gene_marker_mass = np.clip(gene_marker_mass, 0.0, 1.0)
-    spot_marker_evidence = (Y_prob @ gene_marker_mass)  # (n_spots, n_ct)
+    spot_marker_evidence = (Y_prob @ gene_marker_mass)
     spot_marker_evidence = np.power(np.maximum(spot_marker_evidence, 0.0) + EPS, 0.5)
     spot_marker_evidence = spot_marker_evidence / (spot_marker_evidence.sum(axis=1, keepdims=True) + EPS)
     spot_rare_boost = 1.0 + 0.75 * (spot_marker_evidence * rare_type_weights[None, :])
@@ -273,7 +270,7 @@ def deconvolve_spots(
     W = np.maximum(W, 0.0)
     W = W / (W.sum(axis=1, keepdims=True) + EPS)
 
-    # Gentle adaptive simplex shrinkage: downweight weak components more in low-depth, ambiguous spots.
+
     if n_ct >= 2:
         ct_support = np.maximum(X_raw.sum(axis=0), EPS)
         ct_support = ct_support / (np.mean(ct_support) + EPS)
